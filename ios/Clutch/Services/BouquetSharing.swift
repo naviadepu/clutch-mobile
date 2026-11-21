@@ -30,6 +30,7 @@ enum BouquetSharing {
         UIPasteboard.general.setItems(
             [[
                 "com.instagram.sharedSticker.backgroundImage": sticker,
+                "com.instagram.sharedSticker.appID": appID,
             ]],
             options: [.expirationDate: Date().addingTimeInterval(5 * 60)]
         )
