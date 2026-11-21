@@ -216,9 +216,6 @@ struct OnboardingQuestion<Content: View>: View {
             .offset(y: appeared || reduceMotion ? 0 : 10)
 
             content
-                .opacity(appeared ? 1 : 0)
-                .offset(y: appeared || reduceMotion ? 0 : 22)
-                .animation(.spring(response: 0.6, dampingFraction: 0.85).delay(reduceMotion ? 0 : 0.12), value: appeared)
 
             Spacer(minLength: 0)
         }
@@ -230,7 +227,8 @@ struct OnboardingQuestion<Content: View>: View {
 }
 
 /// An answer in v1's glass: clear, refracting the page, with an
-/// iridescent rim. Chosen, it fills with white.
+/// iridescent rim. Chosen, it fills with white. No motion: no bounce,
+/// shine or press squish.
 struct GlassAnswer: View {
     let title: String
     let selected: Bool
@@ -250,11 +248,10 @@ struct GlassAnswer: View {
                     if selected { Capsule().fill(.white.opacity(0.92)) }
                 }
                 .liveGlass(Capsule())
-                .overlay { GlassShine(trigger: selected).clipShape(Capsule()).allowsHitTesting(false) }
-                .scaleEffect(selected ? 1.02 : 1)
-                .animation(.spring(response: 0.3, dampingFraction: 0.75), value: selected)
+                .contentShape(Capsule())
         }
-        .buttonStyle(GlassPressStyle())
+        .buttonStyle(.plain)
+        .transaction { $0.animation = nil }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -591,35 +588,3 @@ struct OnboardingImportStep: View {
     }
 }
 
-/// Glass gives a little under a finger.
-struct GlassPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .brightness(configuration.isPressed ? 0.03 : 0)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
-/// A band of light that sweeps across the glass once when it's picked.
-struct GlassShine: View {
-    let trigger: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var x: CGFloat = -1.2
-
-    var body: some View {
-        GeometryReader { geo in
-            LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
-                .frame(width: geo.size.width * 0.35)
-                .rotationEffect(.degrees(18))
-                .offset(x: x * geo.size.width)
-                .blendMode(.plusLighter)
-        }
-        .onChange(of: trigger) { _, on in
-            guard on, !reduceMotion else { return }
-            x = -0.5
-            withAnimation(.easeInOut(duration: 0.7)) { x = 1.2 }
-        }
-    }
-}

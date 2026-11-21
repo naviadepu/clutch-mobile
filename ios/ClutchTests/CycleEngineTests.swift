@@ -501,6 +501,9 @@ final class CycleEngineTests: XCTestCase {
         var teen = CycleProfile()
         teen.ageRange = .fifteenToSeventeen
         XCTAssertEqual(CycleEngine(logs: [], profile: teen, calendar: calendar).normalCycleRange, 21...45)
+        teen.ageRange = .twelveToFourteen
+        XCTAssertEqual(CycleEngine(logs: [], profile: teen, calendar: calendar).normalCycleRange, 21...45)
+        XCTAssertTrue(teen.isMinor)
         XCTAssertEqual(CycleEngine(logs: [], profile: CycleProfile(), calendar: calendar).normalCycleRange, 24...38)
     }
 

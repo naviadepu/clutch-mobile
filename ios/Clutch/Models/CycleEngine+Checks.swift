@@ -20,16 +20,16 @@ extension CycleEngine {
     }
 
     /// Cycles a doctor would read as normal, for her age: FIGO's 24–38 days
-    /// for adults, ACOG's 21–45 for 15–17.
+    /// for adults, ACOG's 21–45 for teens.
     var normalCycleRange: ClosedRange<Int> {
-        profile.ageRange == .fifteenToSeventeen ? 21...45 : 24...38
+        profile.ageRange?.isTeen == true ? 21...45 : 24...38
     }
 
     /// Shortest to longest cycle: FIGO allows 9 days' difference up to 25
     /// (and for teens), 7 days from 26.
     var allowedVariation: Int {
         switch profile.ageRange {
-        case .fifteenToSeventeen, .eighteenToTwentyFour, nil: 9
+        case .twelveToFourteen, .fifteenToSeventeen, .eighteenToTwentyFour, nil: 9
         default: 7
         }
     }

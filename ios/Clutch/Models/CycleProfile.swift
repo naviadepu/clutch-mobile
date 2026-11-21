@@ -34,8 +34,8 @@ struct CycleProfile: Codable, Equatable {
     var effectiveCycleLength: Int { cycleLength ?? Self.typicalCycleLength }
     var effectivePeriodLength: Int { periodLength ?? Self.typicalPeriodLength }
 
-    /// Partner actions (delivery and the like) are hidden for 15–17.
-    var isMinor: Bool { ageRange == .fifteenToSeventeen }
+    /// Partner actions (delivery and the like) are hidden for under-18s.
+    var isMinor: Bool { ageRange?.isTeen ?? false }
 
     /// Logging a period today either starts a new cycle — giving an exact
     /// start date, even after "Not sure" — or continues the one already
@@ -110,6 +110,7 @@ extension CycleProfile {
 }
 
 enum AgeRange: String, Codable, CaseIterable, Identifiable {
+    case twelveToFourteen = "12-14"
     case fifteenToSeventeen = "15-17"
     case eighteenToTwentyFour = "18-24"
     case twentyFiveToThirtyFive = "25-35"
@@ -118,11 +119,14 @@ enum AgeRange: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String { rawValue.replacingOccurrences(of: "-", with: " – ") }
 
-    /// For migrating an exact age. The first onboarding allowed 13 and 14,
-    /// which land in the youngest range.
+    /// Under 18: teen cycle norms, no partner actions.
+    var isTeen: Bool { self == .twelveToFourteen || self == .fifteenToSeventeen }
+
+    /// For migrating an exact age.
     init(age: Int) {
         switch age {
-        case ...17: self = .fifteenToSeventeen
+        case ...14: self = .twelveToFourteen
+        case 15...17: self = .fifteenToSeventeen
         case 18...24: self = .eighteenToTwentyFour
         case 25...35: self = .twentyFiveToThirtyFive
         default: self = .thirtySixToSeventy

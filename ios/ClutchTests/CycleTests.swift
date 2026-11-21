@@ -97,7 +97,7 @@ final class CycleTests: XCTestCase {
         let profile = try JSONDecoder().decode(CycleProfile.self, from: Data(json.utf8))
         XCTAssertTrue(profile.onboardingComplete)
         XCTAssertEqual(profile.age, 14)
-        XCTAssertEqual(profile.ageRange, .fifteenToSeventeen)
+        XCTAssertEqual(profile.ageRange, .twelveToFourteen)
         XCTAssertEqual(profile.cycleLength, 30)
         XCTAssertEqual(profile.birthControl, .hormonalIUD)
         XCTAssertEqual(profile.oneTimeCards[OneTimeQuestion.birthControl.id]?.answered, true)
@@ -105,7 +105,9 @@ final class CycleTests: XCTestCase {
         XCTAssertNil(profile.oneTimeCards[OneTimeQuestion.goals.id])
     }
 
-    func testAgeRangesCoverFifteenToSeventy() {
+    func testAgeRangesCoverTwelveToSeventy() {
+        XCTAssertEqual(AgeRange(age: 12), .twelveToFourteen)
+        XCTAssertEqual(AgeRange(age: 14), .twelveToFourteen)
         XCTAssertEqual(AgeRange(age: 15), .fifteenToSeventeen)
         XCTAssertEqual(AgeRange(age: 24), .eighteenToTwentyFour)
         XCTAssertEqual(AgeRange(age: 25), .twentyFiveToThirtyFive)
