@@ -396,7 +396,7 @@ struct GardenView: View {
     }
 
     /// Under the finished bouquet, only two things: her streak (opens her
-    /// past bouquets) and sharing today's. A quiet link leads on to her
+    /// past bouquets) and sharing today's. A big button leads on to her
     /// cycle so far.
     private var afterBloom: some View {
         VStack(spacing: 14) {
@@ -411,18 +411,8 @@ struct GardenView: View {
                 }
             }
 
-            HStack {
-                Button { showDetails = true } label: {
-                    HStack(spacing: 4) {
-                        Text("your cycle so far")
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium))
-                    }
-                    .font(.system(size: 14, design: .serif).italic())
-                    .foregroundStyle(Self.ink.opacity(0.75))
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
+            HStack(spacing: 10) {
+                cycleSoFarButton
 
                 // Done: on to the clean home screen.
                 Button { goHome() } label: {
@@ -459,6 +449,42 @@ struct GardenView: View {
         }
     }
 
+    /// The way on to her cycle once the bouquet's done: a big glass
+    /// button, not a small link.
+    private var cycleSoFarButton: some View {
+        Button { showDetails = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.pie.fill")
+                    .font(.system(size: 17))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(CycleEngine.Phase.period.tint, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("your cycle so far")
+                        .font(.system(size: 20, design: .serif).italic())
+                        .foregroundStyle(Self.ink)
+                    Text(model.engine.cycleDay(for: .now).map { "Day \($0) \u{00B7} see what's ahead" } ?? "See what you've logged")
+                        .font(.custom("DMSans-Light", size: 12))
+                        .foregroundStyle(Self.ink.opacity(0.6))
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Self.ink.opacity(0.6))
+            }
+            .padding(.leading, 10)
+            .padding(.trailing, 18)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: Capsule())
+            .background(.white.opacity(0.4), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.85), lineWidth: 0.8))
+            .shadow(color: Color(hex: 0xB0587F).opacity(0.18), radius: 14, y: 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Your cycle so far")
+    }
+
     private func goHome() {
         withAnimation(.easeInOut(duration: 0.45)) { atHome = true }
     }
@@ -470,15 +496,8 @@ struct GardenView: View {
         VStack(spacing: 12) {
             Spacer()
             periodChip
-            Button { showDetails = true } label: {
-                HStack(spacing: 4) {
-                    Text("your cycle so far")
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium))
-                }
-                .font(.system(size: 14, design: .serif).italic())
-                .foregroundStyle(Self.ink.opacity(0.75))
-            }
-            .buttonStyle(.plain)
+            cycleSoFarButton
+                .padding(.horizontal, 28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.bottom, 128)
