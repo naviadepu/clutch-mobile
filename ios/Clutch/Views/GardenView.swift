@@ -7,7 +7,7 @@ import UIKit
 /// the new flower blooms, flies into the bouquet and the streak ticks up;
 /// then "See full details" opens what her logs add up to.
 struct GardenView: View {
-    let signature: UIImage?
+    @State private var signature: UIImage?
 
     @StateObject private var model = GardenModel()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,7 +39,7 @@ struct GardenView: View {
     private var streak: Int { BouquetCollection.streak(collectedDays: collection.map(\.day)) }
 
     init(signature: UIImage? = nil) {
-        self.signature = signature ?? SignatureStore.load()
+        _signature = State(initialValue: signature ?? SignatureStore.load())
     }
 
     private static let ink = Color.ink
@@ -180,7 +180,7 @@ struct GardenView: View {
             RequestView()
         }
         .sheet(isPresented: $showProfile) {
-            ProfileView(signature: signature)
+            ProfileView(signature: signature) { signature = $0 }
         }
         .navigationDestination(isPresented: $showDetails) {
             DetailsView()

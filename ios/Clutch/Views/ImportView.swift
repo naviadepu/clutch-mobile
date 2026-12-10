@@ -38,8 +38,8 @@ struct ImportView: View {
                 sourceTile(
                     symbol: "doc",
                     palette: [Color(hex: 0xFFFFFF), Color(hex: 0xF5DFF9), Color(hex: 0xE9D5F7)],
-                    title: "Clue export file",
-                    detail: "One-time import",
+                    title: "Import data",
+                    detail: "From Clue \u{00B7} one-time",
                     done: PeriodImport.hasImported(.clue),
                     action: { pickingFile = true }
                 )

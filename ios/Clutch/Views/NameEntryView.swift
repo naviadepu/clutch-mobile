@@ -11,6 +11,10 @@ struct NameEntryView: View {
     @State private var ink: Color = Self.inks[0]
     @State private var goToAge = false
     @State private var signature: UIImage?
+    /// Set when she's redoing her name from her profile: the arrow saves
+    /// and hands the new scribble back instead of starting onboarding.
+    var onSave: ((UIImage?) -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
 
     private static let inks: [Color] = [
         .matcha,
@@ -59,18 +63,39 @@ struct NameEntryView: View {
             .overlay(alignment: .bottomTrailing) {
                 Button {
                     signature = renderedSignature()
-                    SignatureStore.save(signature)
-                    goToAge = true
+                    if let onSave {
+                        // Drawing nothing keeps the old scribble.
+                        if let signature { SignatureStore.save(signature) }
+                        onSave(signature ?? SignatureStore.load())
+                        dismiss()
+                    } else {
+                        SignatureStore.save(signature)
+                        goToAge = true
+                    }
                 } label: {
-                    Image(systemName: "arrow.right")
+                    Image(systemName: onSave == nil ? "arrow.right" : "checkmark")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 52, height: 52)
                         .background(Color(red: 0.10, green: 0.10, blue: 0.12), in: Circle())
                         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
                 }
-                .accessibilityLabel("Next")
+                .accessibilityLabel(onSave == nil ? "Next" : "Save")
                 .padding(24)
+            }
+            .overlay(alignment: .topTrailing) {
+                if onSave != nil {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.10, green: 0.10, blue: 0.12))
+                            .frame(width: 38, height: 38)
+                            .background(.black.opacity(0.08), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
+                    .padding(20)
+                }
             }
             .navigationDestination(isPresented: $goToAge) {
                 OnboardingFlow(signature: signature)

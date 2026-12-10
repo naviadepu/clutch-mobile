@@ -4,12 +4,20 @@ import SwiftUI
 /// Tap her name on the home screen: her scribble, what Clutch knows about
 /// her, where her history comes from, and her account.
 struct ProfileView: View {
-    let signature: UIImage?
+    @State private var signature: UIImage?
+    /// Lets the screen that opened her profile pick up a redone scribble.
+    var onSignatureChange: ((UIImage?) -> Void)? = nil
+
+    init(signature: UIImage?, onSignatureChange: ((UIImage?) -> Void)? = nil) {
+        _signature = State(initialValue: signature)
+        self.onSignatureChange = onSignatureChange
+    }
 
     @StateObject private var account = AccountService.shared
     @StateObject private var health = HealthSync.shared
     @State private var importing = false
     @State private var confirmDelete = false
+    @State private var redoingName = false
     @State private var data = DetailsData.load()
 
     var body: some View {
@@ -20,6 +28,12 @@ struct ProfileView: View {
             accountCard
         }
         .sheet(isPresented: $importing, onDismiss: { data = DetailsData.load() }) { ImportView() }
+        .fullScreenCover(isPresented: $redoingName) {
+            NameEntryView(onSave: { image in
+                signature = image
+                onSignatureChange?(image)
+            })
+        }
         .confirmationDialog("Delete everything?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete my account and data", role: .destructive) {
                 Task { await account.deleteEverything() }
@@ -32,6 +46,12 @@ struct ProfileView: View {
     // MARK: Cards
 
     private var nameCard: some View {
+        Button { redoingName = true } label: { nameCardContent }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Redo your name")
+    }
+
+    private var nameCardContent: some View {
         Panel(padding: 20) {
             Group {
                 if let signature {
@@ -44,6 +64,13 @@ struct ProfileView: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 90, maxHeight: 120)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "pencil")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.cardInk)
+                    .frame(width: 30, height: 30)
+                    .background(Color.white.opacity(0.6), in: Circle())
+            }
             if let name = account.state.name, !name.isEmpty {
                 Text(name).detailsSmall().frame(maxWidth: .infinity)
             }
@@ -59,7 +86,7 @@ struct ProfileView: View {
             row("arrow.triangle.2.circlepath", 1, "Cycle", "\(engine.typicalCycleLength) days")
             row("drop", 1, "Period", "\(engine.usualPeriodLength) days")
             row("calendar", 2, "Last period", engine.periodStarts.last.map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "Not logged yet")
-            row("pills", 3, "Birth control", profile.birthControl?.title ?? "Not set")
+            birthControlRow(profile.birthControl)
             row("number", 4, "Cycles logged", "\(engine.plausibleCycles.count)")
         }
     }
@@ -72,7 +99,7 @@ struct ProfileView: View {
             }
             .buttonStyle(.plain)
             Button { importing = true } label: {
-                rowContent("doc", 2, "Clue", PeriodImport.hasImported(.clue) ? "Imported" : "Import")
+                rowContent("square.and.arrow.down", 2, "Import data", PeriodImport.hasImported(.clue) ? "Clue \u{00B7} imported" : "Clue")
             }
             .buttonStyle(.plain)
         }
@@ -115,6 +142,31 @@ struct ProfileView: View {
     }
 
     // MARK: Rows
+
+    /// Tap to set or change it: a menu of the same choices onboarding asks.
+    private func birthControlRow(_ current: BirthControl?) -> some View {
+        Menu {
+            Picker("Birth control", selection: Binding(
+                get: { current },
+                set: { choice in
+                    var profile = CycleProfile.load() ?? CycleProfile()
+                    profile.birthControl = choice
+                    let id = OneTimeQuestion.birthControl.id
+                    profile.oneTimeCards[id, default: OneTimeCardState()].answered = true
+                    profile.oneTimeCards[id, default: OneTimeCardState()].answeredOn = .now
+                    profile.save()
+                    data = DetailsData.load()
+                }
+            )) {
+                ForEach(BirthControl.allCases) { choice in
+                    Text(choice.title).tag(Optional(choice))
+                }
+            }
+        } label: {
+            rowContent("pills", 3, "Birth control", current?.title ?? "Add")
+        }
+        .buttonStyle(.plain)
+    }
 
     private func row(_ symbol: String, _ palette: Int, _ title: String, _ value: String) -> some View {
         rowContent(symbol, palette, title, value, chevron: false)
