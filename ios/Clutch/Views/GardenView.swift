@@ -22,11 +22,13 @@ struct GardenView: View {
     @State private var showProfile = false
     /// "your cycle": what she just logged, shown once the bouquet's put aside.
     @State private var showRecap = false
+    /// Putting the bouquet away: it shrinks into the Bouquets tile, a
+    /// sparkle pops, then the cloud and her cycle come up.
+    @State private var tucking = false
+    @State private var sparklePop = false
     /// "It started on a different day" from the period chip.
     @State private var movingStart = false
     @State private var pickedStart = Date.now
-    /// Set when today's check-in just finished, so the recap shows once.
-    @State private var pendingRecap = false
     @State private var collection: [CollectedBouquet] = []
     /// Once the deck is done the bouquet grows to full size in the middle
     /// of the screen; while logging it sits smaller, low, under the cards.
@@ -61,12 +63,24 @@ struct GardenView: View {
         ZStack {
             AuraBackground()
 
-            flowerBed
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: bouquetCentered ? .center : .bottom)
-                .padding(.bottom, atHome ? 210 : (bouquetCentered ? 150 : 80))
-                .padding(.top, atHome ? 120 : 0)
+            if !atHome {
+                flowerBed
+                    .scaleEffect(tucking ? 0.06 : 1)
+                    .offset(x: tucking ? 53 : 0, y: tucking ? 330 : 0)
+                    .opacity(tucking ? 0 : 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: bouquetCentered ? .center : .bottom)
+                    .padding(.bottom, bouquetCentered ? 150 : 80)
+            }
 
-            if bouquetCentered && celebration == nil && !atHome {
+            if sparklePop {
+                SparklePop()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .offset(x: 53)
+                    .padding(.bottom, 60)
+                    .zIndex(6)
+            }
+
+            if bouquetCentered && celebration == nil && !atHome && !tucking {
                 afterBloom
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 118)
@@ -148,7 +162,7 @@ struct GardenView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .opacity(celebration == nil && !showShare ? 1 : 0)
 
-            if celebration == nil && !showShare {
+            if celebration == nil && !showShare && !atHome && !tucking {
                 gardenCloud
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(.top, didStart && !atHome ? 0 : 150)
@@ -396,8 +410,8 @@ struct GardenView: View {
     }
 
     /// Under the finished bouquet, only two things: her streak (opens her
-    /// past bouquets) and sharing today's. A big button leads on to her
-    /// cycle so far.
+    /// past bouquets) and sharing today's. The arrow puts the bouquet away
+    /// and brings up her cycle.
     private var afterBloom: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
@@ -411,9 +425,7 @@ struct GardenView: View {
                 }
             }
 
-            HStack(spacing: 10) {
-                cycleSoFarButton
-
+            HStack {
                 // Done: on to the clean home screen.
                 Button { goHome() } label: {
                     Image(systemName: "arrow.right")
@@ -449,58 +461,20 @@ struct GardenView: View {
         }
     }
 
-    /// The way on to her cycle once the bouquet's done: a big glass
-    /// button, not a small link.
-    private var cycleSoFarButton: some View {
-        Button { showDetails = true } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "chart.pie.fill")
-                    .font(.system(size: 17))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(CycleEngine.Phase.period.tint, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("your cycle so far")
-                        .font(.system(size: 20, design: .serif).italic())
-                        .foregroundStyle(Self.ink)
-                    Text(model.engine.cycleDay(for: .now).map { "Day \($0) \u{00B7} see what's ahead" } ?? "See what you've logged")
-                        .font(.custom("DMSans-Light", size: 12))
-                        .foregroundStyle(Self.ink.opacity(0.6))
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Self.ink.opacity(0.6))
-            }
-            .padding(.leading, 10)
-            .padding(.trailing, 18)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial, in: Capsule())
-            .background(.white.opacity(0.4), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.85), lineWidth: 0.8))
-            .shadow(color: Color(hex: 0xB0587F).opacity(0.18), radius: 14, y: 6)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Your cycle so far")
-    }
+    private func goHome() { putAway() }
 
-    private func goHome() {
-        withAnimation(.easeInOut(duration: 0.45)) { atHome = true }
-    }
-
-    /// Home once today's check-in is done: the bouquet sits under her name
-    /// and the wordmark, with the period chip below. Tap the bouquet to
-    /// share it again.
+    /// Home once today's check-in is done: the cloud in her cycle wheel
+    /// (tap for today's recap), with the period chip below. Today's
+    /// bouquet lives in Bouquets.
     private var homeState: some View {
-        VStack(spacing: 12) {
-            Spacer()
+        VStack(spacing: 18) {
+            Spacer(minLength: 150)
+            HomeCycleCloud { showRecap = true }
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
             periodChip
-            cycleSoFarButton
-                .padding(.horizontal, 28)
+            Spacer(minLength: 120)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.bottom, 128)
     }
 
     /// The idle screen shown before today's deck begins: the glass orb that
@@ -609,7 +583,6 @@ struct GardenView: View {
         holdsNewestFlower = false
         bouquetCentered = true
         withAnimation(.easeInOut(duration: 0.3)) { celebration = nil }
-        pendingRecap = offerShare
         guard offerShare, model.hasBloomed else {
             if offerShare { closeShare() }
             return
@@ -617,16 +590,31 @@ struct GardenView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareToday() }
     }
 
-    /// Closing the share card puts the bouquet aside on the home screen,
-    /// then "your cycle" comes up the first time after today's check-in.
+    /// Closing the share card puts the bouquet away and brings up the
+    /// cloud with her cycle.
     private func closeShare() {
-        withAnimation(.easeInOut(duration: 0.35)) {
-            showShare = false
-            atHome = true
+        withAnimation(.easeInOut(duration: 0.3)) { showShare = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { putAway() }
+    }
+
+    /// The bouquet shrinks into the Bouquets tile, a sparkle pops there,
+    /// then the cloud rises in her cycle wheel.
+    private func putAway() {
+        guard !atHome, !tucking else { return }
+        guard !reduceMotion else {
+            withAnimation(.easeInOut(duration: 0.3)) { atHome = true }
+            return
         }
-        guard pendingRecap else { return }
-        pendingRecap = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showRecap = true }
+        withAnimation(.easeIn(duration: 0.6)) { tucking = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            sparklePop = true
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { atHome = true }
+            tucking = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { sparklePop = false }
     }
 
     private func shareToday() {
