@@ -18,6 +18,8 @@ struct ClutchApp: App {
                     RequestView(locations: DebugLaunch.sampleSpots ? ProductLocation.samples : ProductLocationStore.all)
                 } else if DebugLaunch.cardGallery {
                     DebugCardGallery()
+                } else if DebugLaunch.recap {
+                    CycleRecapView()
                 } else if DebugLaunch.details {
                     DetailsView()
                 } else if let step = DebugLaunch.question {
@@ -62,6 +64,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 /// going through onboarding. Add `-showShare` to open the share card too.
 enum DebugLaunch {
     static let showShare = ProcessInfo.processInfo.arguments.contains("-showShare")
+    /// `-recap` opens the "your cycle" recap on its own.
+    static let recap = ProcessInfo.processInfo.arguments.contains("-recap")
     /// `-walkthrough` shows the cloud's home-screen tour again.
     static let walkthrough = ProcessInfo.processInfo.arguments.contains("-walkthrough")
     /// `-walkthrough -walkthroughStep 3` opens that tip first.

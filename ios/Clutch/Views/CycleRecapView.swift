@@ -23,10 +23,12 @@ struct CycleRecapView: View {
     var body: some View {
         ClutchPage(title: "your cycle", subtitle: data.dayLabel) {
             Panel(padding: 18) {
-                Text("TODAY YOU LOGGED").detailsLabel()
-                if logged.isEmpty {
-                    Text("A quiet day. Checking in still counts.").detailsBody()
-                } else {
+                TodayCycleSection(data: data)
+            }
+
+            if !logged.isEmpty {
+                Panel(padding: 18) {
+                    Text("TODAY YOU LOGGED").detailsLabel()
                     ChipFlow {
                         ForEach(logged) { item in
                             HStack(spacing: 6) {
@@ -45,8 +47,8 @@ struct CycleRecapView: View {
             }
 
             Panel(padding: 18) {
-                Text("WHERE YOU ARE").detailsLabel()
-                TodayCycleSection(data: data, startsExpanded: true)
+                Text("ANYTHING ELSE GOING ON?").detailsLabel()
+                SymptomCloudPicker(date: data.date)
             }
 
             Panel(padding: 18) {
@@ -137,9 +139,6 @@ struct CycleRecapView: View {
         }
         if let energy = today.energy {
             items.append(Logged(id: "energy", title: "\(LevelScale.energyTitles[energy - 1]) energy", icon: sf(LogIcon.energy(energy))))
-        }
-        for symptom in Symptom.catalog where today.said(symptom.id) {
-            items.append(Logged(id: symptom.id, title: symptom.label, icon: sf(LogIcon.symptom(symptom.id))))
         }
         return items
     }

@@ -225,6 +225,11 @@ struct TrackerView: View {
             }
 
             actions
+
+            Panel(padding: 18) {
+                Text("ANYTHING ELSE TODAY?").detailsLabel()
+                SymptomCloudPicker()
+            }
             if let note { Text(note).detailsSmall().frame(maxWidth: .infinity) }
 
             // New to Clutch but not to tracking: bring the history in.

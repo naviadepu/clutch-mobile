@@ -6,6 +6,8 @@ struct HomeCycleCloud: View {
     var onTap: () -> Void
 
     @StateObject private var model = TrackerModel()
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: onTap) {
@@ -26,12 +28,22 @@ struct HomeCycleCloud: View {
                     .padding(.vertical, 7)
                     .background(.white.opacity(0.5), in: Capsule())
                 }
-                HStack(spacing: 4) {
-                    Text("tap the cloud for today")
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                HStack(spacing: 8) {
+                    Image(systemName: "hand.tap.fill")
+                        .font(.system(size: 13))
+                    Text("Tap the cloud for today")
+                        .font(.custom("DMSans-Regular", size: 15))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
                 }
-                .font(.system(size: 13, design: .serif).italic())
-                .foregroundStyle(Color.ink.opacity(0.6))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 11)
+                .background(Color(hex: 0xD98AA5), in: Capsule())
+                .shadow(color: Color(hex: 0xB0587F).opacity(0.3), radius: 10, y: 5)
+                .scaleEffect(pulse ? 1.04 : 1)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: pulse)
+                .onAppear { pulse = true }
             }
         }
         .buttonStyle(.plain)

@@ -41,15 +41,14 @@ extension CycleEngine.Phase {
     }
 }
 
-/// Today, explained: the phase and day up top, tap for what's going on,
-/// how long this phase lasts, when ovulation and the next period are likely.
+/// Today at a glance: the phase big, how far into it she is, and three
+/// numbers (days left in the phase, to ovulation, to her period). No
+/// paragraphs.
 struct TodayCycleSection: View {
     let data: DetailsData
-    @State private var expanded: Bool
 
     init(data: DetailsData, startsExpanded: Bool = false) {
         self.data = data
-        _expanded = State(initialValue: startsExpanded)
     }
 
     private var engine: CycleEngine { data.engine }
@@ -64,80 +63,103 @@ struct TodayCycleSection: View {
 
     var body: some View {
         if let phase = data.phase {
-            VStack(alignment: .leading, spacing: 12) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.25)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: phase.symbol)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
-                            .background(phase.tint, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("TODAY \u{00B7} \(data.dayLabel.uppercased())").detailsLabel()
-                            Text(InsightCopy.phaseNote(engine: engine, on: data.date))
-                                .font(.custom("DMSans-Regular", size: 14))
-                                .foregroundStyle(Color.cardInk)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 12, weight: .semibold))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    Image(systemName: phase.symbol)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 54, height: 54)
+                        .background(phase.tint, in: Circle())
+                        .shadow(color: phase.tint.opacity(0.5), radius: 8, y: 4)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(phase.title)
+                            .font(.custom("InterTight-SemiBold", size: 26))
+                            .tracking(-0.8)
+                            .foregroundStyle(Color.cardInk)
+                        Text(subtitle(phase))
+                            .font(.custom("DMSans-Light", size: 13))
                             .foregroundStyle(Color.cardSoft)
-                            .rotationEffect(.degrees(expanded ? 180 : 0))
                     }
-                    .contentShape(Rectangle())
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint(expanded ? "Shows less" : "Shows what today means")
 
-                if expanded {
-                    Text(InsightCopy.hormoneNote(for: phase)).detailsBody()
-                    VStack(spacing: 8) {
-                        if let left = daysLeftInPhase(phase) {
-                            fact(phase.symbol, phase.tint, "\(phase.title) phase", left)
-                        }
-                        if onHormonalBirthControl {
-                            fact("pills", Color(hex: 0xD9C8EE), "Ovulation", "Hormonal birth control usually stops it, so phases are a rough guide")
-                        } else if let ovulation = ovulationText {
-                            fact("sun.max.fill", CycleEngine.Phase.strongest.tint, "Ovulation", ovulation)
-                        }
-                        if let next = nextPeriodText {
-                            fact("drop.fill", CycleEngine.Phase.period.tint, "Next period", next)
+                if let progress = phaseProgress(phase) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(phase.tint.opacity(0.25))
+                            Capsule().fill(phase.tint).frame(width: max(8, geo.size.width * progress))
                         }
                     }
-                    Text("Estimates from your logs. Not a form of birth control.")
-                        .font(.custom("DMSans-Light", size: 11))
-                        .foregroundStyle(Color.cardSoft)
+                    .frame(height: 8)
+                    .accessibilityHidden(true)
                 }
+
+                HStack(spacing: 8) {
+                    if let left = daysLeftInPhase(phase) {
+                        tile(phase.symbol, phase.tint, left.value, left.label)
+                    }
+                    if onHormonalBirthControl {
+                        tile("pills.fill", CycleEngine.Phase.windingDown.tint, "\u{2014}", "on birth control")
+                    } else if let ovulation {
+                        tile("sun.max.fill", CycleEngine.Phase.strongest.tint, ovulation.value, ovulation.label)
+                    }
+                    if let next = nextPeriod {
+                        tile("drop.fill", CycleEngine.Phase.period.tint, next.value, next.label)
+                    }
+                }
+
+                Text("Estimates, not birth control")
+                    .font(.custom("DMSans-Light", size: 10))
+                    .foregroundStyle(Color.cardSoft)
             }
-            .padding(14)
-            .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .combine)
         }
     }
 
-    private func fact(_ symbol: String, _ tint: Color, _ title: String, _ value: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+    private func subtitle(_ phase: CycleEngine.Phase) -> String {
+        if let periodDay = engine.periodDay(for: data.date) { return "Day \(periodDay) of your period" }
+        if let cycleDay = engine.cycleDay(for: data.date) { return "Day \(cycleDay) \u{00B7} \(phase.meaning)" }
+        return phase.meaning
+    }
+
+    private func tile(_ symbol: String, _ tint: Color, _ value: String, _ label: String) -> some View {
+        VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 22, height: 22)
+                .frame(width: 26, height: 26)
                 .background(tint, in: Circle())
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.custom("DMSans-Regular", size: 13)).foregroundStyle(Color.cardInk)
-                Text(value).font(.custom("DMSans-Light", size: 13)).foregroundStyle(Color.cardSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
+            Text(value)
+                .font(.custom("InterTight-SemiBold", size: 22))
+                .foregroundStyle(Color.cardInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(.custom("DMSans-Light", size: 11))
+                .foregroundStyle(Color.cardSoft)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
         }
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 4)
+        .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: Numbers
 
-    private func daysLeftInPhase(_ phase: CycleEngine.Phase) -> String? {
+    /// How far through this phase today is, 0…1.
+    private func phaseProgress(_ phase: CycleEngine.Phase) -> Double? {
+        if let periodDay = engine.periodDay(for: data.date) {
+            return min(1, Double(periodDay) / Double(max(engine.usualPeriodLength, 1)))
+        }
+        guard let cycleDay = engine.cycleDay(for: data.date),
+              let span = engine.phaseSpans.first(where: { $0.phase == phase }) else { return nil }
+        let length = max(span.lastDay - span.firstDay + 1, 1)
+        return min(1, max(0, Double(cycleDay - span.firstDay + 1) / Double(length)))
+    }
+
+    private func daysLeftInPhase(_ phase: CycleEngine.Phase) -> (value: String, label: String)? {
         let left: Int
         if let periodDay = engine.periodDay(for: data.date) {
             left = engine.usualPeriodLength - periodDay
@@ -147,29 +169,26 @@ struct TodayCycleSection: View {
         } else {
             return nil
         }
-        if left <= 0 { return "Usually ends about today" }
-        return left == 1 ? "About 1 more day" : "About \(left) more days"
+        if left <= 0 { return ("Last", "day of this phase") }
+        return ("\(left)", left == 1 ? "day left" : "days left")
     }
 
     /// About 14 days before the likely next period.
-    private var ovulationText: String? {
+    private var ovulation: (value: String, label: String)? {
         guard let window = engine.nextPeriodWindow(after: data.date), !window.isLate else { return nil }
-        let ovulation = engine.day(-14, from: window.likely)
-        let days = engine.days(from: today, to: ovulation)
-        let date = ovulation.formatted(.dateTime.month(.abbreviated).day())
+        let date = engine.day(-14, from: window.likely)
+        let days = engine.days(from: today, to: date)
         switch days {
-        case 0: return "Likely around today"
-        case 1: return "Likely tomorrow, around \(date)"
-        case 2...: return "Likely around \(date), in \(days) days"
-        default: return "Likely passed, around \(date)"
+        case 0: return ("Today", "ovulation likely")
+        case 1...: return ("\(days)", days == 1 ? "day to ovulation" : "days to ovulation")
+        default: return (date.formatted(.dateTime.month(.abbreviated).day()), "ovulated around")
         }
     }
 
-    private var nextPeriodText: String? {
+    private var nextPeriod: (value: String, label: String)? {
         guard let window = engine.nextPeriodWindow(after: data.date) else { return nil }
-        if window.isLate { return "Any day now" }
+        if window.isLate { return ("Soon", "period due") }
         let days = engine.days(from: today, to: window.likely)
-        let range = DetailsData.range(window.earliest, window.latest)
-        return days > 0 ? "\(range), in about \(days) days" : range
+        return days > 0 ? ("\(days)", days == 1 ? "day to period" : "days to period") : ("Today", "period likely")
     }
 }
