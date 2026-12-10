@@ -21,7 +21,7 @@ final class TrackerModel: ObservableObject {
     }
 
     /// After an edit here: reload, and let the home screen know.
-    private func changed() {
+    func changed() {
         reload()
         NotificationCenter.default.post(name: .clutchHistoryChanged, object: nil)
     }
@@ -48,46 +48,49 @@ final class TrackerModel: ObservableObject {
 
     /// "My period started" on any day, today included.
     func startPeriod(on date: Date) {
-        let day = Calendar.current.startOfDay(for: date)
-        var log = DayLogStore.loadOrCreate(for: day)
-        log.periodStarted = true
-        log.periodEnded = false
-        if log.flow == nil || log.flow == .noFlow { log.flow = .medium }
-        DayLogStore.save(log)
-        if day >= (profile.lastPeriodStart.map { Calendar.current.startOfDay(for: $0) } ?? .distantPast) {
-            var profile = profile
-            profile.lastPeriodStart = day
-            profile.save()
-        }
-        changed()
+        PeriodEditor.start(on: date)
+        reload()
     }
 
-    /// Undo a start logged on the wrong day.
-    func clearStart(on date: Date) {
-        guard var log = DayLogStore.load(for: date) else { return }
-        log.periodStarted = false
-        if log.flow?.isBleeding == true { log.flow = nil }
-        DayLogStore.save(log)
-        if let last = profile.lastPeriodStart, Calendar.current.isDate(last, inSameDayAs: date) {
-            var profile = profile
-            profile.lastPeriodStart = engine.periodStarts.last { !Calendar.current.isDate($0, inSameDayAs: date) }
-            profile.save()
-        }
-        changed()
-    }
-
+    /// No bleeding from this day on.
     func endPeriod(on date: Date) {
-        var log = DayLogStore.loadOrCreate(for: date)
-        log.periodEnded = true
-        log.flow = .noFlow
-        DayLogStore.save(log)
+        PeriodEditor.end(firstDayWithout: date)
+        reload()
+    }
+
+    /// Press and hold a day: how heavy it was. A day that wasn't part of a
+    /// period joins one first.
+    func setFlow(_ flow: Flow, on date: Date) {
+        let day = Calendar.current.startOfDay(for: date)
+        guard day <= today else { return }
+        let wasPeriod = mark(for: day) == .period
+        let before = PeriodEditor.capture(around: day)
+        if !wasPeriod { applyToggle(day) }
+        PeriodEditor.setFlow(flow, on: day)
         changed()
+        UndoCenter.shared.show("\(flow.title) flow on \(PeriodEditor.label(day))") { [weak self] in
+            PeriodEditor.restore(before)
+            self?.changed()
+        }
     }
 
     /// One tap on a past day (or today) on the calendar: adds it to her
     /// period, or takes it off. Returns a short line saying what changed.
     @discardableResult
     func togglePeriodDay(_ date: Date) -> String? {
+        let day = Calendar.current.startOfDay(for: date)
+        guard day <= today else { return nil }
+        let before = PeriodEditor.capture(around: day)
+        guard let message = applyToggle(day) else { return nil }
+        UndoCenter.shared.show(message) { [weak self] in
+            PeriodEditor.restore(before)
+            self?.changed()
+        }
+        return message
+    }
+
+    @discardableResult
+    private func applyToggle(_ date: Date) -> String? {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: date)
         guard day <= today else { return nil }
@@ -99,11 +102,13 @@ final class TrackerModel: ObservableObject {
             if isStart(day) {
                 // Taking off the first day: the period now starts the next day, if that one counts.
                 let nextCounts = next <= today && mark(for: next) == .period
-                clearStartQuietly(on: day)
-                if nextCounts { startPeriod(on: next) } else { changed() }
+                PeriodEditor.clearStart(day, otherStarts: engine.periodStarts)
+                if nextCounts { PeriodEditor.markStart(next) }
+                changed()
             } else {
                 // Taking off a later day ends the period just before it.
-                endPeriod(on: day)
+                PeriodEditor.markEnd(day)
+                changed()
             }
             return "Took \(label) off your period"
         }
@@ -127,21 +132,10 @@ final class TrackerModel: ObservableObject {
                 log.periodStarted = false
                 DayLogStore.save(log)
             }
-            startPeriod(on: day)
+            PeriodEditor.markStart(day)
+            changed()
         }
         return "Added \(label) to your period"
-    }
-
-    private func clearStartQuietly(on date: Date) {
-        guard var log = DayLogStore.load(for: date) else { return }
-        log.periodStarted = false
-        log.flow = .noFlow
-        DayLogStore.save(log)
-        if let last = profile.lastPeriodStart, Calendar.current.isDate(last, inSameDayAs: date) {
-            var profile = profile
-            profile.lastPeriodStart = engine.periodStarts.last { !Calendar.current.isDate($0, inSameDayAs: date) }
-            profile.save()
-        }
     }
 
     func isStart(_ date: Date) -> Bool {
@@ -254,6 +248,8 @@ struct TrackerView: View {
 
             calendar
         }
+        .overlay(alignment: .bottom) { UndoToast().padding(.bottom, 24) }
+        .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in model.reload() }
         .sheet(isPresented: $importing, onDismiss: model.reload) { ImportView() }
         .sheet(isPresented: $pickingStart) {
             NavigationStack {
@@ -345,7 +341,7 @@ struct TrackerView: View {
             .foregroundStyle(Color.cardInk)
             .buttonStyle(.plain)
 
-            Text(dayNote ?? "Tap a day to add it to your period, or tap again to take it off.")
+            Text(dayNote ?? "Tap a day to add or remove it. Press and hold for flow.")
                 .font(.custom(dayNote == nil ? "DMSans-Light" : "DMSans-Regular", size: 13))
                 .foregroundStyle(dayNote == nil ? Color.cardSoft : Color.cardInk)
                 .multilineTextAlignment(.center)
@@ -385,9 +381,9 @@ struct TrackerView: View {
         return Button {
             if day > model.today {
                 dayNote = "That's a guess for later. Tap past days to change your period."
-            } else if let changed = model.togglePeriodDay(day) {
+            } else if model.togglePeriodDay(day) != nil {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                withAnimation(.easeInOut(duration: 0.2)) { dayNote = changed }
+                dayNote = nil
             }
         } label: {
             VStack(spacing: 2) {
@@ -408,6 +404,17 @@ struct TrackerView: View {
             }
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if day <= model.today {
+                Section("Flow on \(day.formatted(.dateTime.month(.abbreviated).day()))") {
+                    ForEach([Flow.light, .medium, .heavy]) { flow in
+                        Button { model.setFlow(flow, on: day) } label: {
+                            Label(flow.title, systemImage: model.engine.log(on: day)?.flow == flow ? "checkmark" : "drop")
+                        }
+                    }
+                }
+            }
+        }
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted) + (mark == .period ? ", period" : mark == .predicted ? ", likely period" : ""))
         .accessibilityHint(day > model.today ? "A predicted day" : (mark == .period ? "Takes this day off your period" : "Adds this day to your period"))
     }

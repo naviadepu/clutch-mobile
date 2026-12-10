@@ -4,6 +4,19 @@ import WidgetKit
 struct CloudEntry: TimelineEntry {
     let date: Date
     let moment: MascotMoment
+    /// Her period's due and not logged: show the "Period started" button.
+    var offersStart = false
+    /// She tapped it and the app hasn't opened since.
+    var justLogged = false
+
+    init(date: Date, moment: MascotMoment, snapshot: CycleSnapshot? = nil) {
+        self.date = date
+        self.moment = moment
+        if let snapshot {
+            offersStart = snapshot.offersPeriodStart.contains(CycleSnapshot.dayKey(for: date))
+            justLogged = PeriodRequests.hasPending(on: date)
+        }
+    }
 }
 
 struct CloudProvider: TimelineProvider {
@@ -21,12 +34,13 @@ struct CloudProvider: TimelineProvider {
         let now = Date.now
         let snapshot = CycleSnapshot.load()
         let dates = [now] + MascotMoment.changeTimes(from: now)
-        let entries = dates.map { CloudEntry(date: $0, moment: MascotMoment.make(at: $0, snapshot: snapshot)) }
+        let entries = dates.map { CloudEntry(date: $0, moment: MascotMoment.make(at: $0, snapshot: snapshot), snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .after(dates.last ?? now.addingTimeInterval(3600))))
     }
 
     private func entry(at date: Date) -> CloudEntry {
-        CloudEntry(date: date, moment: MascotMoment.make(at: date, snapshot: CycleSnapshot.load()))
+        let snapshot = CycleSnapshot.load()
+        return CloudEntry(date: date, moment: MascotMoment.make(at: date, snapshot: snapshot), snapshot: snapshot)
     }
 }
 
@@ -63,6 +77,29 @@ struct CloudWidgetView: View {
                     .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .padding(8)
             }
+            .overlay(alignment: .topTrailing) {
+                if entry.offersStart {
+                    Button(intent: LogPeriodStartIntent()) {
+                        Image(systemName: "drop.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(CloudPalette.period, in: Circle())
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("My period started")
+                    .padding(8)
+                } else if entry.justLogged {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(CloudPalette.period)
+                        .frame(width: 26, height: 26)
+                        .background(.white.opacity(0.85), in: Circle())
+                        .padding(8)
+                        .accessibilityLabel("Period logged")
+                }
+            }
             .containerBackground(for: .widget) { Color.clear }
     }
 
@@ -83,9 +120,25 @@ struct CloudWidgetView: View {
                     .lineLimit(4)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                Text(entry.moment.hasFlower ? "Logged today \u{2713}" : "Tap to log today")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(CloudPalette.ink.opacity(0.6))
+                if entry.offersStart {
+                    Button(intent: LogPeriodStartIntent()) {
+                        Label("My period started", systemImage: "drop.fill")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(CloudPalette.period, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else if entry.justLogged {
+                    Text("Period logged \u{2713} Open to add flow")
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .foregroundStyle(CloudPalette.ink.opacity(0.7))
+                } else {
+                    Text(entry.moment.hasFlower ? "Logged today \u{2713}" : "Tap to log today")
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .foregroundStyle(CloudPalette.ink.opacity(0.6))
+                }
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

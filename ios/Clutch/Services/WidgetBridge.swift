@@ -57,6 +57,9 @@ enum WidgetBridge {
             } else {
                 kind = .normal
             }
+            if engine.isNearPredictedPeriod(day) && !engine.isOnPeriod(day) && offset <= 7 {
+                snapshot.offersPeriodStart.insert(CycleSnapshot.dayKey(for: day, calendar: calendar))
+            }
             snapshot.days[CycleSnapshot.dayKey(for: day, calendar: calendar)] = CycleDayState(kind: kind, cycleDay: cycleDay, daysUntilPeriod: daysUntil)
         }
         return snapshot

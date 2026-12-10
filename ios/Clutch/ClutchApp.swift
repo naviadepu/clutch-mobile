@@ -36,6 +36,7 @@ struct ClutchApp: App {
             .onOpenURL { AppRouter.shared.handle($0) }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 HealthSync.shared.syncIfConnected()
+                PeriodEditor.applyWidgetRequests()
             }
         }
     }

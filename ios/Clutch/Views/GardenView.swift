@@ -22,6 +22,9 @@ struct GardenView: View {
     @State private var showProfile = false
     /// "your cycle": what she just logged, shown once the bouquet's put aside.
     @State private var showRecap = false
+    /// "It started on a different day" from the period chip.
+    @State private var movingStart = false
+    @State private var pickedStart = Date.now
     /// Set when today's check-in just finished, so the recap shows once.
     @State private var pendingRecap = false
     @State private var collection: [CollectedBouquet] = []
@@ -163,7 +166,32 @@ struct GardenView: View {
         // An import or a fixed date elsewhere: the period chip and the day
         // count catch up straight away.
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in
-            model.reloadHistory()
+            withAnimation(.easeInOut(duration: 0.25)) { model.syncAfterPeriodEdit() }
+        }
+        .overlay(alignment: .bottom) {
+            UndoToast().padding(.bottom, 112)
+        }
+        .sheet(isPresented: $movingStart) {
+            NavigationStack {
+                DatePicker("Started on", selection: $pickedStart, in: ...Date.now, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .tint(Color.matcha)
+                    .padding()
+                    .navigationTitle("When did it start?")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { movingStart = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") {
+                                if let old = model.engine.cycleStart(for: .now) {
+                                    PeriodEditor.moveStart(from: old, to: pickedStart, engine: model.engine)
+                                }
+                                movingStart = false
+                            }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
         }
         .onReceive(router.$pending) { route in
             guard let route else { return }
@@ -473,14 +501,36 @@ struct GardenView: View {
 
     /// Always here on the Today screen: "My period started", or which
     /// period day it is once one's running.
+    /// On her period, a tap opens what she might need to fix.
     @ViewBuilder
     private var periodChip: some View {
-        if let day = model.engine.periodDay(for: .now) {
-            GardenChip(title: "Period, day \(day)", symbol: "drop.fill") {}
-                .allowsHitTesting(false)
+        let engine = model.engine
+        if let day = engine.periodDay(for: .now), let start = engine.cycleStart(for: .now) {
+            Menu {
+                Button { PeriodEditor.end(firstDayWithout: .now) } label: {
+                    Label("It ended (no bleeding today)", systemImage: "checkmark.circle")
+                }
+                Button { pickedStart = start; movingStart = true } label: {
+                    Label("It started on a different day", systemImage: "calendar")
+                }
+                Button(role: .destructive) { PeriodEditor.cancelPeriod(startedOn: start, engine: engine) } label: {
+                    Label("Not actually my period", systemImage: "xmark.circle")
+                }
+            } label: {
+                Label("Period, day \(day)", systemImage: "drop.fill")
+                    .font(.custom("HelveticaNeue-Medium", size: 14))
+                    .foregroundStyle(Color.ink)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(.white.opacity(0.35), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.8), lineWidth: 0.8))
+                    .shadow(color: Color(hex: 0xB0587F).opacity(0.15), radius: 10, y: 4)
+            }
+            .accessibilityHint("Change or end this period")
         } else {
             GardenChip(title: "My period started", symbol: "drop") {
-                withAnimation(.easeInOut(duration: 0.25)) { model.startPeriod() }
+                PeriodEditor.start(on: .now)
             }
         }
     }
@@ -608,13 +658,8 @@ private struct SwipeDeck: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            if model.currentIndex == 0 && model.offersPeriodStart && !model.log.periodStarted {
-                GardenChip(title: "My period started", symbol: "drop") {
-                    withAnimation(.easeInOut(duration: 0.25)) { model.startPeriod() }
-                    onCommit("Period logged. Flow comes last today.")
-                }
+            PeriodQuestion(model: model, onAnswer: onCommit)
                 .transition(.opacity)
-            }
 
             ZStack {
                 ForEach(Array(model.upcoming(3).enumerated()).reversed(), id: \.element.id) { pair in

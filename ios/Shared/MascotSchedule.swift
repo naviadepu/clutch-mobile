@@ -30,8 +30,22 @@ struct CycleSnapshot: Codable, Equatable {
     var loggedDays: Set<String> = []
     /// Mood (1–5) she logged each day, so the cloud can react to it.
     var moods: [String: Int] = [:]
+    /// Days her period is due or late and not logged yet: the widget shows
+    /// its "Period started" button on those.
+    var offersPeriodStart: Set<String> = []
 
     private static let key = "cloud.snapshot"
+
+    init() {}
+
+    /// Older snapshots don't have every field yet.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        days = try c.decodeIfPresent([String: CycleDayState].self, forKey: .days) ?? [:]
+        loggedDays = try c.decodeIfPresent(Set<String>.self, forKey: .loggedDays) ?? []
+        moods = try c.decodeIfPresent([String: Int].self, forKey: .moods) ?? [:]
+        offersPeriodStart = try c.decodeIfPresent(Set<String>.self, forKey: .offersPeriodStart) ?? []
+    }
 
     static func load(from defaults: UserDefaults = ClutchShared.defaults) -> CycleSnapshot {
         guard let data = defaults.data(forKey: key),

@@ -9,6 +9,8 @@ enum CloudPalette {
     static let matcha = Color(red: 0.514, green: 0.561, blue: 0.345)
     static let ink = Color(red: 0.23, green: 0.18, blue: 0.16)
     static let blush = Color(red: 0.96, green: 0.62, blue: 0.70)
+    /// The period pink the app uses (#E9A6BC).
+    static let period = Color(red: 0.914, green: 0.651, blue: 0.737)
     static let fluff = Color(red: 1.0, green: 0.995, blue: 1.0)
     static let fluffShade = Color(red: 0.84, green: 0.81, blue: 0.95)
     static let eye = Color(red: 0.16, green: 0.14, blue: 0.30)

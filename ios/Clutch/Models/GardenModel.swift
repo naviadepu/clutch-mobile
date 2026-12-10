@@ -256,6 +256,23 @@ final class GardenModel: ObservableObject {
         if deck.count < DeckCard.maxCards { deck.append(.flow) }
     }
 
+    /// A period edit from anywhere (the question, the chip, the tracker,
+    /// an undo): reload, and add or drop today's Flow card to match.
+    func syncAfterPeriodEdit() {
+        reloadHistory()
+        guard !log.completed, !log.nothingToday else { return }
+        if isOnPeriod, !deck.contains(.flow) {
+            if let last = deck.last, case .followUp = last, !log.answeredCards.contains(last.id),
+               deck.count - 1 > currentIndex {
+                deck.removeLast()
+            }
+            if deck.count < DeckCard.maxCards { deck.append(.flow) }
+        } else if !isOnPeriod, let index = deck.firstIndex(of: .flow), index > currentIndex,
+                  !log.answeredCards.contains(DeckCard.flow.id) {
+            deck.remove(at: index)
+        }
+    }
+
     // MARK: - After the log
 
     /// The one line under the bloomed bouquet.
