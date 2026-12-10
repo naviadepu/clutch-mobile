@@ -20,6 +20,10 @@ struct GardenView: View {
     @State private var showRequest = false
     @State private var showDetails = false
     @State private var showProfile = false
+    /// "your cycle": what she just logged, shown once the bouquet's put aside.
+    @State private var showRecap = false
+    /// Set when today's check-in just finished, so the recap shows once.
+    @State private var pendingRecap = false
     @State private var collection: [CollectedBouquet] = []
     /// Once the deck is done the bouquet grows to full size in the middle
     /// of the screen; while logging it sits smaller, low, under the cards.
@@ -113,13 +117,10 @@ struct GardenView: View {
                 // sheet — sharing never leaves the garden.
                 Color.black.opacity(0.35)
                     .ignoresSafeArea()
-                    .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { showShare = false } }
+                    .onTapGesture { closeShare() }
                     .overlay {
                         PolaroidCard(flowers: model.flowers, style: model.style, signature: signature, caption: shareCaption) {
-                            withAnimation(.easeInOut(duration: 0.35)) {
-                                showShare = false
-                                atHome = true
-                            }
+                            closeShare()
                         }
                     }
                     .transition(.opacity)
@@ -178,6 +179,9 @@ struct GardenView: View {
         }
         .sheet(isPresented: $showRequest) {
             RequestView()
+        }
+        .sheet(isPresented: $showRecap) {
+            CycleRecapView(onSeeEverything: { showDetails = true })
         }
         .sheet(isPresented: $showProfile) {
             ProfileView(signature: signature) { signature = $0 }
@@ -536,8 +540,24 @@ struct GardenView: View {
         holdsNewestFlower = false
         bouquetCentered = true
         withAnimation(.easeInOut(duration: 0.3)) { celebration = nil }
-        guard offerShare, model.hasBloomed else { return }
+        pendingRecap = offerShare
+        guard offerShare, model.hasBloomed else {
+            if offerShare { closeShare() }
+            return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareToday() }
+    }
+
+    /// Closing the share card puts the bouquet aside on the home screen,
+    /// then "your cycle" comes up the first time after today's check-in.
+    private func closeShare() {
+        withAnimation(.easeInOut(duration: 0.35)) {
+            showShare = false
+            atHome = true
+        }
+        guard pendingRecap else { return }
+        pendingRecap = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showRecap = true }
     }
 
     private func shareToday() {

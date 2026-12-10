@@ -45,7 +45,12 @@ extension CycleEngine.Phase {
 /// how long this phase lasts, when ovulation and the next period are likely.
 struct TodayCycleSection: View {
     let data: DetailsData
-    @State private var expanded = false
+    @State private var expanded: Bool
+
+    init(data: DetailsData, startsExpanded: Bool = false) {
+        self.data = data
+        _expanded = State(initialValue: startsExpanded)
+    }
 
     private var engine: CycleEngine { data.engine }
     private var today: Date { Calendar.current.startOfDay(for: data.date) }
