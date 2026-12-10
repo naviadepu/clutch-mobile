@@ -84,6 +84,66 @@ final class TrackerModel: ObservableObject {
         changed()
     }
 
+    /// One tap on a past day (or today) on the calendar: adds it to her
+    /// period, or takes it off. Returns a short line saying what changed.
+    @discardableResult
+    func togglePeriodDay(_ date: Date) -> String? {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: date)
+        guard day <= today else { return nil }
+        let label = day.formatted(.dateTime.month(.abbreviated).day())
+        let next = engine.day(1, from: day)
+        let previous = engine.day(-1, from: day)
+
+        if mark(for: day) == .period {
+            if isStart(day) {
+                // Taking off the first day: the period now starts the next day, if that one counts.
+                let nextCounts = next <= today && mark(for: next) == .period
+                clearStartQuietly(on: day)
+                if nextCounts { startPeriod(on: next) } else { changed() }
+            } else {
+                // Taking off a later day ends the period just before it.
+                endPeriod(on: day)
+            }
+            return "Took \(label) off your period"
+        }
+
+        if mark(for: previous) == .period {
+            // The day after a period: stretch the period one more day.
+            var log = DayLogStore.loadOrCreate(for: day)
+            log.periodEnded = false
+            if log.flow?.isBleeding != true { log.flow = .medium }
+            DayLogStore.save(log)
+            if next <= today, DayLogStore.load(for: next)?.flow?.isBleeding != true {
+                var after = DayLogStore.loadOrCreate(for: next)
+                after.periodEnded = true
+                after.flow = .noFlow
+                DayLogStore.save(after)
+            }
+            changed()
+        } else {
+            // The day before a start moves the start back; otherwise it's a new start.
+            if isStart(next), var log = DayLogStore.load(for: next) {
+                log.periodStarted = false
+                DayLogStore.save(log)
+            }
+            startPeriod(on: day)
+        }
+        return "Added \(label) to your period"
+    }
+
+    private func clearStartQuietly(on date: Date) {
+        guard var log = DayLogStore.load(for: date) else { return }
+        log.periodStarted = false
+        log.flow = .noFlow
+        DayLogStore.save(log)
+        if let last = profile.lastPeriodStart, Calendar.current.isDate(last, inSameDayAs: date) {
+            var profile = profile
+            profile.lastPeriodStart = engine.periodStarts.last { !Calendar.current.isDate($0, inSameDayAs: date) }
+            profile.save()
+        }
+    }
+
     func isStart(_ date: Date) -> Bool {
         engine.periodStarts.contains { Calendar.current.isDate($0, inSameDayAs: date) }
     }
@@ -141,11 +201,12 @@ extension CycleEngine.Phase {
 struct TrackerView: View {
     @StateObject private var model = TrackerModel()
     @State private var month = Calendar.current.startOfDay(for: .now)
-    @State private var editing: Date?
     @State private var pickingStart = false
     @State private var pickedStart = Date.now
     @State private var headsUp = GentleNudges.hardDayOn
     @State private var note: String?
+    /// What the last tap on the calendar changed.
+    @State private var dayNote: String?
     @State private var importing = false
 
     var body: some View {
@@ -153,6 +214,11 @@ struct TrackerView: View {
             CycleWheel(model: model)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
+
+            if model.cycleDay != nil {
+                PhaseLegend(current: model.phase)
+                    .padding(.horizontal, 8)
+            }
 
             if let window = model.window, !window.isLate, model.periodDay == nil {
                 Label("Likely \(DetailsData.range(window.earliest, window.latest))", systemImage: "drop")
@@ -187,18 +253,6 @@ struct TrackerView: View {
             }
 
             calendar
-        }
-        .confirmationDialog(editing.map { $0.formatted(.dateTime.weekday(.wide).month().day()) } ?? "", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), titleVisibility: .visible) {
-            if let day = editing {
-                if model.isStart(day) {
-                    Button("This wasn't a period start", role: .destructive) { model.clearStart(on: day) }
-                } else if day <= model.today {
-                    Button("My period started this day") { model.startPeriod(on: day) }
-                }
-                if day <= model.today, model.engine.isOnPeriod(day) {
-                    Button("My period ended this day") { model.endPeriod(on: day) }
-                }
-            }
         }
         .sheet(isPresented: $importing, onDismiss: model.reload) { ImportView() }
         .sheet(isPresented: $pickingStart) {
@@ -291,6 +345,13 @@ struct TrackerView: View {
             .foregroundStyle(Color.cardInk)
             .buttonStyle(.plain)
 
+            Text(dayNote ?? "Tap a day to add it to your period, or tap again to take it off.")
+                .font(.custom(dayNote == nil ? "DMSans-Light" : "DMSans-Regular", size: 13))
+                .foregroundStyle(dayNote == nil ? Color.cardSoft : Color.cardInk)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .contentTransition(.opacity)
+
             let days = monthDays
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                 ForEach(Array(Calendar.current.veryShortStandaloneWeekdaySymbols.enumerated()), id: \.offset) { _, symbol in
@@ -321,7 +382,14 @@ struct TrackerView: View {
         let mark = model.mark(for: day)
         let isToday = Calendar.current.isDate(day, inSameDayAs: model.today)
         let pink = Color(hex: 0xE9A6BC)
-        return Button { editing = day } label: {
+        return Button {
+            if day > model.today {
+                dayNote = "That's a guess for later. Tap past days to change your period."
+            } else if let changed = model.togglePeriodDay(day) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                withAnimation(.easeInOut(duration: 0.2)) { dayNote = changed }
+            }
+        } label: {
             VStack(spacing: 2) {
                 Text("\(Calendar.current.component(.day, from: day))")
                     .font(.custom(isToday ? "DMSans-Regular" : "DMSans-Light", size: 14))
@@ -341,7 +409,7 @@ struct TrackerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted) + (mark == .period ? ", period" : mark == .predicted ? ", likely period" : ""))
-        .accessibilityHint("Mark a period start or end")
+        .accessibilityHint(day > model.today ? "A predicted day" : (mark == .period ? "Takes this day off your period" : "Adds this day to your period"))
     }
 
     private var monthDays: [Date?] {

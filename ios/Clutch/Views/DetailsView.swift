@@ -149,12 +149,9 @@ private struct CycleStripCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(data.dayLabel)
 
-            if let phase = data.phase {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: phase.symbol).foregroundStyle(phase.tint).font(.system(size: 16))
-                    Text(InsightCopy.phaseNote(engine: engine, on: data.date)).detailsBody()
-                }
-            }
+            PhaseLegend(current: data.phase)
+
+            TodayCycleSection(data: data)
 
             HStack(spacing: 8) {
                 stat("\(engine.typicalCycleLength)", "day cycle")
