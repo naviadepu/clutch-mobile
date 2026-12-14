@@ -38,8 +38,8 @@ struct TileGrid<Option: Hashable>: View {
     var columns = 2
     var tileHeight: CGFloat = 38
     let title: (Option) -> String
-    /// An SF Symbol shown above each tile's label, if any.
-    var icon: ((Option) -> String)? = nil
+    /// A small picture beside each tile's label, if any.
+    var icon: ((Option) -> AnyView)? = nil
     let isSelected: (Option) -> Bool
     let onTap: (Option) -> Void
 
@@ -50,7 +50,7 @@ struct TileGrid<Option: Hashable>: View {
                 HStack(spacing: 0) {
                     ForEach(rows[r], id: \.self) { option in
                         Button { onTap(option) } label: {
-                            LetterTile(title: title(option), detail: icon.map { LogIcon.image($0(option), size: 11) }, isSelected: isSelected(option), height: tileHeight, detailInline: true)
+                            LetterTile(title: title(option), detail: icon.map { $0(option) }, isSelected: isSelected(option), height: tileHeight, detailInline: true)
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isSelected(option) ? .isSelected : [])
@@ -154,17 +154,20 @@ struct LevelCard: View {
 
 // MARK: - Anything else?
 
-/// Every symptom as a chip, pick any, then Done. None ends it straight away.
+/// Every symptom as a chip. Each tap saves; Next moves on, and None ends it
+/// straight away.
 struct ChipsCard: View {
     let symptoms: [Symptom]
+    let onChange: ([String]) -> Void
     let onDone: ([String]) -> Void
 
     @State private var chosen: Set<String>
 
     /// `already` is what she logged before getting to this card, so
     /// finishing it doesn't wipe that.
-    init(symptoms: [Symptom], already: [String] = [], onDone: @escaping ([String]) -> Void) {
+    init(symptoms: [Symptom], already: [String] = [], onChange: @escaping ([String]) -> Void = { _ in }, onDone: @escaping ([String]) -> Void) {
         self.symptoms = symptoms
+        self.onChange = onChange
         self.onDone = onDone
         _chosen = State(initialValue: Set(already).intersection(symptoms.map(\.id)))
     }
@@ -177,11 +180,11 @@ struct ChipsCard: View {
                     columns: 3,
                     tileHeight: 32,
                     title: { id in Symptom.named(id)?.label ?? "None" },
-                    icon: LogIcon.symptom,
+                    icon: { LogIcon.image(LogIcon.symptom($0), size: 11) },
                     isSelected: { chosen.contains($0) },
                     onTap: tap
                 )
-                CardLink(title: "Done", emphasized: true) { onDone(symptoms.map(\.id).filter(chosen.contains)) }
+                CardLink(title: "Next", emphasized: true) { onDone(symptoms.map(\.id).filter(chosen.contains)) }
                     .disabled(chosen.isEmpty)
                     .opacity(chosen.isEmpty ? 0.5 : 1)
             }
@@ -191,18 +194,28 @@ struct ChipsCard: View {
     private func tap(_ id: String) {
         guard id != "none" else { return onDone([]) }
         if chosen.contains(id) { chosen.remove(id) } else { chosen.insert(id) }
+        onChange(symptoms.map(\.id).filter(chosen.contains))
     }
 }
 
 // MARK: - What helped
 
-/// Pick any that helped, then Done. "Nothing really" clears the rest.
+/// Pick any that helped; each tap saves. "Nothing really" clears the rest.
 struct HelpedCard: View {
     let question: String
     let options: [Helper]
+    let onChange: ([Helper]) -> Void
     let onDone: ([Helper]) -> Void
 
-    @State private var chosen: Set<Helper> = []
+    @State private var chosen: Set<Helper>
+
+    init(question: String, options: [Helper], already: [Helper] = [], onChange: @escaping ([Helper]) -> Void = { _ in }, onDone: @escaping ([Helper]) -> Void) {
+        self.question = question
+        self.options = options
+        self.onChange = onChange
+        self.onDone = onDone
+        _chosen = State(initialValue: Set(already))
+    }
 
     var body: some View {
         CrosswordCard(word: "helped", question: question, aura: 4) {
@@ -212,11 +225,11 @@ struct HelpedCard: View {
                     columns: 3,
                     tileHeight: 34,
                     title: \.title,
-                    icon: LogIcon.helper,
+                    icon: { LogIcon.helperImage($0, size: 11) },
                     isSelected: { chosen.contains($0) },
                     onTap: toggle
                 )
-                CardLink(title: "Done", emphasized: true) {
+                CardLink(title: "Next", emphasized: true) {
                     onDone(options.filter(chosen.contains))
                 }
                 .disabled(chosen.isEmpty)
@@ -232,5 +245,6 @@ struct HelpedCard: View {
             chosen.remove(.nothingReally)
             if chosen.contains(helper) { chosen.remove(helper) } else { chosen.insert(helper) }
         }
+        onChange(options.filter(chosen.contains))
     }
 }

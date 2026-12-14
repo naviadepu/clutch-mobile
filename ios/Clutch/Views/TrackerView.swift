@@ -210,6 +210,9 @@ struct TrackerView: View {
     @State private var logging: LoggedDay?
     @State private var importing = false
     @State private var showingBasis = false
+    @State private var explainingLate = false
+    /// Set when the late page asks for the date picker, which opens after it closes.
+    @State private var addingPeriod = false
     /// The phase she tapped, on the ring or its tile; nil shows today's.
     @State private var picked: CycleEngine.Phase?
 
@@ -222,6 +225,7 @@ struct TrackerView: View {
             PhasePicker(engine: model.engine, today: model.status.phase, picked: $picked)
 
             logButton
+            SuggestionsPanel(engine: model.engine, date: model.today) { logging = LoggedDay(date: model.today) }
             actions
 
             GlassPanel {
@@ -254,6 +258,12 @@ struct TrackerView: View {
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in model.reload() }
         .sheet(item: $logging) { LogDayView(date: $0.date) }
         .sheet(isPresented: $importing, onDismiss: model.reload) { ImportView() }
+        .sheet(isPresented: $explainingLate, onDismiss: {
+            guard addingPeriod else { return }
+            addingPeriod = false
+            pickedStart = .now
+            pickingStart = true
+        }) { LateSheet(engine: model.engine, date: model.today) { addingPeriod = true } }
         .sheet(isPresented: $pickingStart) {
             NavigationStack {
                 DatePicker("Started on", selection: $pickedStart, in: ...Date.now, displayedComponents: .date)
@@ -278,6 +288,20 @@ struct TrackerView: View {
     private var estimates: some View {
         VStack(spacing: 2) {
             if let text = CycleStatusCopy.explanation(model.status, engine: model.engine) { Text(text) }
+            if case .late = model.status.kind {
+                Button { explainingLate = true } label: {
+                    HStack(spacing: 5) {
+                        Text("Why might it be late?").font(CycleType.strong(14))
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.rose)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .glass(Capsule(), milk: 0.6, lifted: false)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 6)
+            }
             if let line = HomeStatusCard.nextPeriod(model.status, engine: model.engine, on: model.today) {
                 Button { showingBasis.toggle() } label: {
                     HStack(spacing: 6) {
@@ -521,7 +545,9 @@ struct CycleWheel: View {
     /// tapping the middle goes back to today.
     var selection: Binding<CycleEngine.Phase?>?
 
-    private var line: CGFloat { diameter * 0.14 }
+    /// A slim band, with the names just outside it.
+    private var line: CGFloat { diameter * 0.07 }
+    private var nameRadius: CGFloat { diameter / 2 + line / 2 + diameter * 0.052 }
 
     private struct Slice: Identifiable {
         let phase: CycleEngine.Phase
@@ -544,18 +570,18 @@ struct CycleWheel: View {
             ring(pieces, lifted: shown)
             if !plain {
                 ForEach(pieces) { slice in
-                    ArcText(text: slice.phase.shortName, fraction: (slice.start + slice.end) / 2, radius: radius,
-                            room: slice.end - slice.start, size: diameter * 0.05, bold: slice.phase == shown)
-                        .frame(width: diameter + line * 2, height: diameter + line * 2)
+                    ArcText(text: slice.phase.shortName, fraction: (slice.start + slice.end) / 2, radius: nameRadius,
+                            room: slice.end - slice.start, size: diameter * 0.047, bold: slice.phase == shown)
+                        .frame(width: nameRadius * 2 + 24, height: nameRadius * 2 + 24)
                 }
             }
             if showsProgress, let day = status.cycleDay {
                 Circle()
-                    .fill(Color.rose)
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 3))
-                    .frame(width: 16, height: 16)
-                    .shadow(color: Color.rose.opacity(0.45), radius: 4, y: 1)
-                    .offset(point(at: min(Double(day) - 0.5, length - 0.5) / length, radius: radius + line / 2 + 4))
+                    .fill(.white)
+                    .overlay(Circle().fill(Color.rose).padding(line * 0.3))
+                    .frame(width: line * 1.05, height: line * 1.05)
+                    .shadow(color: Color.cardInk.opacity(0.25), radius: 3, y: 1)
+                    .offset(point(at: min(Double(day) - 0.5, length - 0.5) / length, radius: radius))
             }
             VStack(spacing: 0) {
                 FuzzyCloud(face: picked?.cloud ?? face(status))
@@ -576,17 +602,18 @@ struct CycleWheel: View {
             // Inside the ring, so big text sizes shrink to fit instead.
             .minimumScaleFactor(0.6)
             .dynamicTypeSize(...DynamicTypeSize.large)
-            .frame(width: diameter - line * 1.6)
+            .frame(width: diameter * 0.78)
             .id(shown)
             .transition(.opacity)
         }
         .frame(width: diameter, height: diameter)
-        .padding(line / 2 + 12)
+        .padding(diameter * 0.115)
         .modifier(RingTaps(isOn: selection != nil && !plain) { location, size in
             let dx = location.x - size.width / 2, dy = location.y - size.height / 2
             let distance = hypot(dx, dy)
-            guard distance < radius + line else { return }
-            guard distance > radius - line else { return pick(nil) }
+            // Wider than it looks, so the slim band is still easy to hit.
+            guard distance < nameRadius + 14 else { return }
+            guard distance > radius - 28 else { return pick(nil) }
             let turn = atan2(dx, -dy) / (2 * .pi)
             let fraction = turn < 0 ? turn + 1 : turn
             pick(pieces.first { fraction >= $0.start && fraction < $0.end }?.phase)

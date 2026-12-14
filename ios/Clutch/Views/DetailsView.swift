@@ -201,7 +201,7 @@ private struct FeelingsCard: View {
 
             if let helper = data.engine.helperRanking.first {
                 HStack(spacing: 10) {
-                    Image(systemName: LogIcon.helper(helper.helper)).foregroundStyle(Color.matcha)
+                    LogIcon.helperImage(helper.helper, size: 17).foregroundStyle(Color.matcha)
                     Text("\(helper.helper.phrase.prefix(1).uppercased() + helper.helper.phrase.dropFirst()) helps you most.").detailsBody()
                 }
             } else if topSymptoms.isEmpty {

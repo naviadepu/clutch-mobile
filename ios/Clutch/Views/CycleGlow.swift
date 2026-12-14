@@ -218,6 +218,8 @@ struct GlowDisc: View {
     var size: CGFloat = 58
     /// The cloud making this face, instead of the symbol.
     var cloud: FuzzyCloud.Face?
+    /// A cut-out photo, instead of the symbol.
+    var photo: String?
 
     var body: some View {
         ZStack {
@@ -237,6 +239,8 @@ struct GlowDisc: View {
                 if let cloud {
                     // A little wider than the disc, so its face stays readable.
                     FuzzyCloud(face: cloud, paws: false).frame(width: size * 1.16).fixedSize()
+                } else if let photo {
+                    Image(photo).resizable().scaledToFit().frame(height: size * 0.82)
                 } else {
                     Image(systemName: symbol)
                         .font(.system(size: size * 0.35, weight: on ? .medium : .light))
@@ -281,7 +285,7 @@ struct FlowRing: View {
         let paint = AngularGradient(gradient: Gradient(stops: stops), center: .center, angle: .degrees(-90))
         ZStack {
             // What it throws on the page.
-            Circle().stroke(paint, lineWidth: line).blur(radius: diameter * 0.07).opacity(0.55)
+            Circle().stroke(paint, lineWidth: line).blur(radius: diameter * 0.05).opacity(0.45)
 
             ZStack {
                 Circle().stroke(paint, lineWidth: line)
@@ -290,15 +294,15 @@ struct FlowRing: View {
                 Circle().stroke(.white.opacity(0.35), lineWidth: line * 0.3).blur(radius: line * 0.16)
             }
             .mask { Circle().stroke(lineWidth: line) }
-            .opacity(lifted == nil ? 1 : 0.72)
+            .opacity(lifted == nil ? 1 : 0.8)
             Circle().stroke(.white.opacity(0.85), lineWidth: 1).padding(-line / 2)
             Circle().stroke(.white.opacity(0.85), lineWidth: 1).padding(line / 2)
 
             if let lifted {
-                let band = ArcBand(start: lifted.start, end: lifted.end, width: line + 8)
-                band.fill(lifted.deep).blur(radius: 12).opacity(0.55)
+                let band = ArcBand(start: lifted.start, end: lifted.end, width: line + 5)
+                band.fill(lifted.deep).blur(radius: 9).opacity(0.45)
                 band.fill(RadialGradient(colors: [lifted.color, lifted.deep], center: .center, startRadius: diameter / 2 - line * 0.2, endRadius: diameter / 2 + line * 1.5))
-                band.stroke(.white, lineWidth: 2)
+                band.stroke(.white, lineWidth: 1.5)
             }
         }
         .frame(width: diameter, height: diameter)

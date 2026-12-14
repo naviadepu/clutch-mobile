@@ -40,12 +40,12 @@ struct NameEntryView: View {
             .overlay(alignment: .top) {
                 VStack(spacing: 4) {
                     Text("your name")
-                        .font(.custom("Fredoka-SemiBold", size: 46))
-                        .tracking(-1.8)
+                        .font(.custom("CormorantGaramond-Light", size: 52))
+                        .tracking(-0.5)
                         .foregroundStyle(Color(red: 0.10, green: 0.10, blue: 0.12))
 
                     Text("scribble as you want")
-                        .font(.custom("Quicksand-Regular", size: 16))
+                        .font(.custom("HelveticaNeue", size: 15))
                         .foregroundStyle(Color(red: 0.10, green: 0.10, blue: 0.12).opacity(0.55))
                 }
                 .multilineTextAlignment(.center)

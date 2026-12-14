@@ -129,6 +129,12 @@ enum LogIcon {
         }
     }
 
+    /// The heating pad is a photo of one; every other helper is a symbol.
+    static func helperImage(_ helper: Helper, size: CGFloat) -> AnyView {
+        guard helper == .heatingPad else { return image(self.helper(helper), size: size) }
+        return AnyView(Image("heating-pad-bear").resizable().scaledToFit().frame(height: size * 2.2).accessibilityHidden(true))
+    }
+
     /// A symbol sized to sit above a tile's label.
     static func image(_ name: String, size: CGFloat = 15) -> AnyView {
         AnyView(Image(systemName: name).font(.system(size: size, weight: .regular)).accessibilityHidden(true))

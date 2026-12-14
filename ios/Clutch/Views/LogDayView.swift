@@ -132,7 +132,6 @@ struct LogDayView: View {
     @FocusState private var writing: Bool
     /// Her saved note is shown as text until she taps Edit.
     @State private var editingNote = false
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(date: Date = .now) {
@@ -426,33 +425,25 @@ struct LogDayView: View {
 
     // MARK: Saved
 
+    /// Says it saved, with a way back. Nothing to press to keep it.
     private var bar: some View {
         let count = model.log.answeredSections.count
         return HStack(spacing: 14) {
-            Label(count == 0 ? "Nothing logged" : "\(count) saved", systemImage: count == 0 ? "circle.dotted" : "checkmark.circle.fill")
+            Label(count == 0 ? "Saves as you tap" : "\(count) saved", systemImage: count == 0 ? "hand.tap" : "checkmark.circle.fill")
                 .font(CycleType.strong(15))
                 .foregroundStyle(count == 0 ? Color.cardSoft : Color.cardInk)
                 .contentTransition(.numericText())
-            Spacer(minLength: 0)
+                .padding(.vertical, 10)
             if model.canUndo {
                 Button("Undo") { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.undo() } }
                     .font(CycleType.strong(15))
                     .foregroundStyle(Color.rose)
                     .padding(.vertical, 10)
             }
-            Button { dismiss() } label: {
-                Text("Done")
-                    .font(CycleType.strong(15))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 12)
-                    .roseGlow(Capsule())
-            }
         }
         .buttonStyle(.plain)
-        .padding(.leading, 20)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 2)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .glass(Capsule(), milk: 0.75)
         .padding(.horizontal, 20)

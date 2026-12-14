@@ -295,6 +295,8 @@ struct GardenView: View {
                     .foregroundStyle(Self.ink.opacity(0.7))
             }
             .padding(.trailing, 6)
+            // A tap here falls through to the screen behind.
+            .allowsHitTesting(false)
         }
         .padding(.horizontal, 20)
         .padding(.top, 68)
@@ -468,17 +470,19 @@ struct GardenView: View {
     private func goHome() { putAway() }
 
     /// Home once today's check-in is done: the cloud in her cycle wheel
-    /// (tap for today's recap), with the period chip below. Today's
-    /// bouquet lives in Bouquets.
+    /// and one button. Any tap that isn't on her name or the dock opens
+    /// today's recap. Today's bouquet lives in Bouquets, and a new period
+    /// is logged in Cycle.
     private var homeState: some View {
         VStack(spacing: 14) {
             HomeCycleCloud { showRecap = true }
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
-            periodChip
             Spacer(minLength: 0)
         }
         .padding(.top, Self.belowTopBar + 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { showRecap = true }
     }
 
     /// The idle screen shown before today's deck begins: the glass orb that
@@ -488,9 +492,7 @@ struct GardenView: View {
             HomeStatusCard(engine: model.engine) { feature = .tracker }
                 .padding(.horizontal, 20)
             Spacer(minLength: 4)
-            StartOrb(text: "log how you feel  \u{2726}  your garden fills  \u{2726}  tap to begin  \u{2726}  ") {
-                withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { didStart = true }
-            }
+            StartOrb(text: "log how you feel  \u{2726}  your garden fills  \u{2726}  tap to begin  \u{2726}  ", action: startCheckIn)
             .scaleEffect(Self.orbScale)
             .frame(width: 274 * Self.orbScale, height: 274 * Self.orbScale)
             .walkthroughTarget(.checkIn)
@@ -501,12 +503,20 @@ struct GardenView: View {
         .padding(.top, Self.belowTopBar)
         .padding(.bottom, 136)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Missing the orb still starts the day: any empty spot works. The
+        // card, chip, name and dock keep their own taps.
+        .contentShape(Rectangle())
+        .onTapGesture(perform: startCheckIn)
+    }
+
+    private func startCheckIn() {
+        withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { didStart = true }
     }
 
     private static let orbScale: CGFloat = 0.86
     private static let belowTopBar: CGFloat = 188
 
-    /// Always here on the Today screen: "My period started", or which
+    /// On the Today screen before the check-in: "My period started", or which
     /// period day it is once one's running.
     /// On her period, a tap opens what she might need to fix.
     @ViewBuilder
@@ -737,7 +747,7 @@ private struct SwipeDeck: View {
             }
 
         case .chips:
-            ChipsCard(symptoms: model.chipOrder, already: model.log.symptoms) { ids in
+            ChipsCard(symptoms: model.chipOrder, already: model.log.symptoms, onChange: model.saveChips) { ids in
                 answer(ids.isEmpty ? "Nothing else today." : "Noted.") { model.answerChips(ids) }
             }
 
@@ -748,7 +758,11 @@ private struct SwipeDeck: View {
             )
 
         case let .followUp(day):
-            HelpedCard(question: "Yesterday was rough. What helped?", options: Helper.options + [.nothingReally]) { helpers in
+            HelpedCard(
+                question: "Yesterday was rough. What helped?", options: Helper.options + [.nothingReally],
+                already: (DayLogStore.load(for: day)?.helpedNextDay ?? []).compactMap(Helper.init(rawValue:)),
+                onChange: { model.saveFollowUp($0, about: day) }
+            ) { helpers in
                 answer("Thanks. Clutch is learning what helps you.") { model.answerFollowUp(helpers, about: day) }
             }
         }

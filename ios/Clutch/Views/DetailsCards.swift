@@ -32,7 +32,7 @@ struct NextPeriodCard: View {
                 reminderButton(window)
                 Text(basis.uppercased()).detailsLabel()
             } else {
-                Text("Tap \u{201C}My period started\u{201D} on the Today screen when it comes, and Clutch will predict the next one.")
+                Text("Tap \u{201C}Started today\u{201D} in Cycle when it comes, and Clutch will predict the next one.")
                     .detailsBody()
             }
         }

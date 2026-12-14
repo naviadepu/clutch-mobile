@@ -194,9 +194,16 @@ final class GardenModel: ObservableObject {
     /// is an empty pick. Symptoms only the log page has are left alone.
     func answerChips(_ symptomIDs: [String]) {
         let asked = Symptom.catalog.map(\.id)
-        log.symptoms = asked.filter(symptomIDs.contains) + log.symptoms.filter { !asked.contains($0) }
+        saveChips(symptomIDs)
         log.skipped = asked.filter { !symptomIDs.contains($0) } + log.skipped.filter { !asked.contains($0) }
         complete(.chips)
+    }
+
+    /// Each tap on that card, kept before she moves on.
+    func saveChips(_ symptomIDs: [String]) {
+        let asked = Symptom.catalog.map(\.id)
+        log.symptoms = asked.filter(symptomIDs.contains) + log.symptoms.filter { !asked.contains($0) }
+        DayLogStore.save(log)
     }
 
     func answerFlow(_ flow: Flow) {
@@ -212,11 +219,14 @@ final class GardenModel: ObservableObject {
     }
 
     /// Saved to the day it's about, not today.
+    func saveFollowUp(_ helpers: [Helper], about day: Date) {
+        guard var earlier = DayLogStore.load(for: day) else { return }
+        earlier.helpedNextDay = helpers.map(\.rawValue)
+        DayLogStore.save(earlier)
+    }
+
     func answerFollowUp(_ helpers: [Helper], about day: Date) {
-        if var earlier = DayLogStore.load(for: day) {
-            earlier.helpedNextDay = helpers.map(\.rawValue)
-            DayLogStore.save(earlier)
-        }
+        saveFollowUp(helpers, about: day)
         if let card = currentCard { complete(card) }
     }
 

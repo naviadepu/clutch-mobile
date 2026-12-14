@@ -253,14 +253,11 @@ extension FuzzyCloud {
                 context.fill(leaf, with: .color(green))
             }
 
-        // Ovulation: starry eyes and sparkles.
+        // Ovulation: a big smile with a little shine around it.
         case .glowing:
             blush(size: 1.1)
             let gold = Color(red: 0.95, green: 0.70, blue: 0.22)
-            for x in [left, right] {
-                oval(x, eyeY, w * 0.062, h * 0.10, CloudPalette.eye)
-                sparkle(x, eyeY, w * 0.05, Color(red: 1, green: 0.90, blue: 0.55))
-            }
+            for x in [left, right] { eye(x, scale: 1.1) }
             curve(p(0.43, 0.56), p(0.50, 0.65), p(0.57, 0.56))
             sparkle(w * 0.90, h * 0.14, w * 0.06, gold)
             sparkle(w * 0.11, h * 0.18, w * 0.045, gold)

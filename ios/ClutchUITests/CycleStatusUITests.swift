@@ -24,6 +24,13 @@ final class CycleStatusUITests: XCTestCase {
         }
     }
 
+    /// The log page's own close button; the cycle page behind has one too.
+    private func closeLog(_ app: XCUIApplication) {
+        let close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(close)
+        close?.tap()
+    }
+
     func testHomeNamesThePhaseAndOpensCycle() {
         let app = launch("luteal")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Luteal phase'")).firstMatch
@@ -42,7 +49,9 @@ final class CycleStatusUITests: XCTestCase {
         tile.tap()
         XCTAssertTrue(text(app, containing: "Ovulation, Around days").waitForExistence(timeout: 5))
         XCTAssertTrue(tile.isSelected)
-        tile.tap() // Again: back to today.
+        tile.tap() // Again: it stays lit. Today's own tile goes back.
+        XCTAssertTrue(tile.isSelected)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Luteal:'")).firstMatch.tap()
         XCTAssertTrue(text(app, containing: "Luteal, day 25, Estimated").waitForExistence(timeout: 5))
         tile.tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Learn more'")).firstMatch.tap()
@@ -64,9 +73,10 @@ final class CycleStatusUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "1 saved").waitForExistence(timeout: 3))
         XCTAssertTrue(medium.isSelected)
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(text(app, containing: "Nothing logged").waitForExistence(timeout: 3))
+        XCTAssertTrue(text(app, containing: "Saves as you tap").waitForExistence(timeout: 3))
         medium.tap()
-        app.buttons["Done"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Done"].exists)
+        closeLog(app)
         XCTAssertTrue(cell.waitForNonExistence(timeout: 5))
         XCTAssertEqual(today.count, 1)
     }
@@ -83,10 +93,86 @@ final class CycleStatusUITests: XCTestCase {
         let earlier = app.buttons["Earlier week"].firstMatch
         for _ in 0..<5 where !earlier.isHittable { app.swipeDown(velocity: .slow) }
         earlier.tap()
-        XCTAssertTrue(text(app, containing: "Nothing logged").waitForExistence(timeout: 3))
+        XCTAssertTrue(text(app, containing: "Saves as you tap").waitForExistence(timeout: 3))
         app.buttons["Later week"].firstMatch.tap()
         XCTAssertTrue(text(app, containing: "2 saved").waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Great"].firstMatch.isSelected)
+    }
+
+    /// Empty space starts the check-in; buttons still do their own thing.
+    func testTappingAnywhereOnHomeStartsTheCheckIn() {
+        let app = launch("luteal")
+        let orb = app.buttons["Start today"].firstMatch
+        XCTAssertTrue(orb.waitForExistence(timeout: 15))
+        sleep(2)
+        app.buttons["Your profile"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Redo your name"].firstMatch.waitForExistence(timeout: 5))
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(app.buttons["Redo your name"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(orb.exists)
+        // Off to the left of the orb.
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 24, dy: orb.frame.midY)).tap()
+        XCTAssertTrue(orb.waitForNonExistence(timeout: 5))
+    }
+
+    /// After the check-in: one button, and any empty space opens the recap.
+    func testTappingAroundTheCloudOpensTheRecap() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-finishedGarden"]
+        app.launch()
+        let cloud = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tap cloud for more'")).firstMatch
+        XCTAssertTrue(cloud.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["My period started"].exists)
+        sleep(2)
+        // Under the button, then beside the ring.
+        for spot in [CGVector(dx: 0.5, dy: 0.78), CGVector(dx: 0.05, dy: 0.45)] {
+            app.coordinate(withNormalizedOffset: spot).tap()
+            let done = app.buttons["Done"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        }
+    }
+
+    func testALatePeriodSaysWhyAndCanBeAdded() {
+        let app = launch("late", "-open", "tracker")
+        let why = app.buttons["Why might it be late?"].firstMatch
+        XCTAssertTrue(why.waitForExistence(timeout: 15))
+        sleep(2) // The first tap after a cold launch can be dropped.
+        why.tap()
+        XCTAssertTrue(text(app, containing: "Your recent cycles differed by up to 2 days").waitForExistence(timeout: 5))
+        XCTAssertTrue(text(app, containing: "Stress").exists)
+        let add = app.buttons["It came, add the day"].firstMatch
+        for _ in 0..<3 where !add.isHittable { app.swipeUp() }
+        add.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(text(app, containing: "Menstrual, day 1, Logged").waitForExistence(timeout: 5))
+        XCTAssertFalse(why.exists)
+    }
+
+    /// Nothing until she logs; then an idea with its reason, hidden and back.
+    func testSuggestionsFollowWhatSheLogs() {
+        let app = launch("luteal", "-open", "tracker")
+        XCTAssertTrue(text(app, containing: "Log how you feel for ideas").waitForExistence(timeout: 15))
+        let drag = { (from: Double, to: Double) in
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: from)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: to)))
+        }
+        drag(0.8, 0.25)
+        app.buttons["Log today"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Drained"].firstMatch.waitForExistence(timeout: 5))
+        drag(0.8, 0.25)
+        app.buttons["Cramps"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Done"].exists)
+        closeLog(app)
+        let warmth = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Something warm' AND label CONTAINS 'You logged cramps'")).firstMatch
+        XCTAssertTrue(warmth.waitForExistence(timeout: 5))
+        warmth.tap()
+        XCTAssertTrue(app.buttons["This helped"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Not for me"].firstMatch.tap()
+        XCTAssertTrue(warmth.waitForNonExistence(timeout: 5))
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(warmth.waitForExistence(timeout: 5))
     }
 
     /// Write, Done, read it back, edit it, undo, and find it after a relaunch.

@@ -118,8 +118,8 @@ struct PhaseTiles: View {
 }
 
 /// The cycle page's phases. Tap one and the ring above lights it up, with
-/// what it is in one line and more behind "Learn more". Tap it again to go
-/// back to today.
+/// what it is in one line and more behind "Learn more". It stays lit until
+/// she taps another phase, or the cloud to go back to today.
 struct PhasePicker: View {
     let engine: CycleEngine
     let today: CycleEngine.Phase?
@@ -154,7 +154,7 @@ struct PhasePicker: View {
     private func pick(_ phase: CycleEngine.Phase) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
-            picked = phase == picked || phase == today ? nil : phase
+            picked = phase == today ? nil : phase
         }
     }
 

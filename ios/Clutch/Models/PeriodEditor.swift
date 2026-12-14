@@ -166,13 +166,14 @@ final class UndoCenter: ObservableObject {
     struct Item: Identifiable {
         let id = UUID()
         let message: String
+        let symbol: String
         let undo: () -> Void
     }
 
     @Published private(set) var item: Item?
 
-    func show(_ message: String, undo: @escaping () -> Void) {
-        let item = Item(message: message, undo: undo)
+    func show(_ message: String, symbol: String = "drop.fill", undo: @escaping () -> Void) {
+        let item = Item(message: message, symbol: symbol, undo: undo)
         self.item = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             if self?.item?.id == item.id { self?.item = nil }

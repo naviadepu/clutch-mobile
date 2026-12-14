@@ -8,7 +8,7 @@ struct UndoToast: View {
         Group {
             if let item = center.item {
                 HStack(spacing: 12) {
-                    Image(systemName: "drop.fill")
+                    Image(systemName: item.symbol)
                         .font(.system(size: 12))
                         .foregroundStyle(CycleEngine.Phase.period.tint)
                     Text(item.message)

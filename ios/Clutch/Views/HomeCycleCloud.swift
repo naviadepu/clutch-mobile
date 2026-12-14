@@ -21,22 +21,16 @@ struct HomeCycleCloud: View {
                         .padding(.vertical, 7)
                         .background(.white.opacity(0.5), in: Capsule())
                 }
-                HStack(spacing: 8) {
-                    Image(systemName: "hand.tap.fill")
-                        .font(.system(size: 13))
-                    Text("Tap the cloud for today")
-                        .font(.custom("DMSans-Regular", size: 15))
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 11)
-                .background(Color(hex: 0xD98AA5), in: Capsule())
-                .shadow(color: Color(hex: 0xB0587F).opacity(0.3), radius: 10, y: 5)
-                .scaleEffect(pulse ? 1.04 : 1)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: pulse)
-                .onAppear { pulse = true }
+                Text("Tap cloud for more")
+                    .font(.custom("DMSans-Regular", size: 15))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 11)
+                    .background(Color(hex: 0xD98AA5), in: Capsule())
+                    .shadow(color: Color(hex: 0xB0587F).opacity(0.3), radius: 10, y: 5)
+                    .scaleEffect(pulse ? 1.04 : 1)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: pulse)
+                    .onAppear { pulse = true }
             }
             .padding(.horizontal, 24)
         }

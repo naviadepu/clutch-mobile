@@ -22,6 +22,8 @@ struct ClutchApp: App {
                     CycleRecapView()
                 } else if DebugLaunch.details {
                     DetailsView()
+                } else if DebugLaunch.nameScreen {
+                    NameEntryView()
                 } else if let step = DebugLaunch.question {
                     DebugQuestionScreen(step: step)
                 } else if DebugLaunch.finishedGarden || DebugPhaseCase.isOn {
@@ -102,6 +104,9 @@ enum DebugLaunch {
         if arguments.contains("-sampleHistory") { DebugSampleHistory.install() }
         return arguments.contains("-details")
     }()
+
+    /// `-nameScreen` opens the scribble-your-name page on its own.
+    static let nameScreen = ProcessInfo.processInfo.arguments.contains("-nameScreen")
 
     /// `-question3` opens that onboarding question on its own.
     static let question: Int? = ProcessInfo.processInfo.arguments
@@ -217,6 +222,7 @@ enum DebugPhaseCase: String, CaseIterable {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("garden.log.") { defaults.removeObject(forKey: key) }
         Walkthrough.isDone = true
+        SuggestionStore.save(SuggestionFeedback())
         var profile = CycleProfile()
         profile.ageRange = .eighteenToTwentyFour
         profile.onboardingComplete = true
