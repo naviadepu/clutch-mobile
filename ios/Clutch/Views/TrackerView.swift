@@ -226,6 +226,7 @@ struct TrackerView: View {
 
             logButton
             SuggestionsPanel(engine: model.engine, date: model.today) { logging = LoggedDay(date: model.today) }
+            InsightsPanel(engine: model.engine, date: model.today)
             actions
 
             GlassPanel {
@@ -544,6 +545,9 @@ struct CycleWheel: View {
     /// Set where the ring can be explored: tapping a piece picks it,
     /// tapping the middle goes back to today.
     var selection: Binding<CycleEngine.Phase?>?
+    /// On home, where the whole ring opens her cycle: an arrow by the name
+    /// and a small hop from the cloud say it can be tapped.
+    var opensCycle = false
 
     /// A slim band, with the names just outside it.
     private var line: CGFloat { diameter * 0.07 }
@@ -586,11 +590,21 @@ struct CycleWheel: View {
             VStack(spacing: 0) {
                 FuzzyCloud(face: picked?.cloud ?? face(status))
                     .frame(width: diameter * 0.29)
+                    .modifier(CloudHop(isOn: opensCycle))
                     .padding(.bottom, diameter * 0.015)
                 Text(picked?.shortName ?? name(status))
                     .font(.custom("HelveticaNeue-Light", size: diameter * 0.125))
                     .tracking(-diameter * 0.004)
                     .lineLimit(1)
+                    .overlay(alignment: .trailing) {
+                        // Beside the name, which stays centered.
+                        if opensCycle {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: diameter * 0.055, weight: .medium))
+                                .foregroundStyle(Color.rose)
+                                .offset(x: diameter * 0.075, y: diameter * 0.008)
+                        }
+                    }
                 if let line = picked.map(days) ?? today(status) {
                     Text(line)
                         .font(.custom("HelveticaNeue", size: diameter * 0.05))
@@ -685,6 +699,30 @@ struct CycleWheel: View {
         if let phase = status.phase { return phase.cloud }
         if case .late = status.kind { return .anxious }
         return .happy
+    }
+}
+
+/// A quick hop every few seconds, then still again.
+private struct CloudHop: ViewModifier {
+    let isOn: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if isOn && !reduceMotion {
+            content.keyframeAnimator(initialValue: CGFloat(0), repeating: true) { cloud, lift in
+                cloud.offset(y: -lift)
+            } keyframes: { _ in
+                KeyframeTrack(\.self) {
+                    LinearKeyframe(0, duration: 2.6)
+                    CubicKeyframe(9, duration: 0.22)
+                    CubicKeyframe(0, duration: 0.2)
+                    CubicKeyframe(4, duration: 0.16)
+                    SpringKeyframe(0, duration: 0.4)
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 

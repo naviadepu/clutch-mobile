@@ -92,7 +92,7 @@ final class SuggestionTests: XCTestCase {
         }
         let ideas = picker(history: history) { $0.toggleSymptom("cramps") }.suggestions()
         XCTAssertEqual(ideas.first?.id, "again-heating-pad")
-        XCTAssertEqual(ideas.first?.why, "It helped on 2 of your days with cramps.")
+        XCTAssertEqual(ideas.first?.why, "It helped 2 times when you logged cramps.")
         XCTAssertFalse(ideas.contains { $0.id == "warmth" }, "not said twice")
     }
 

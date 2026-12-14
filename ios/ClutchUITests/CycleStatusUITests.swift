@@ -115,23 +115,42 @@ final class CycleStatusUITests: XCTestCase {
         XCTAssertTrue(orb.waitForNonExistence(timeout: 5))
     }
 
-    /// After the check-in: one button, and any empty space opens the recap.
-    func testTappingAroundTheCloudOpensTheRecap() {
+    /// After the check-in: the ring and any empty space open the cycle page.
+    func testTappingTheCloudOrAroundItOpensCycle() {
         let app = XCUIApplication()
         app.launchArguments = ["-finishedGarden"]
         app.launch()
-        let cloud = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tap cloud for more'")).firstMatch
+        let cloud = app.buttons["home-cycle"].firstMatch
         XCTAssertTrue(cloud.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["My period started"].exists)
         sleep(2)
-        // Under the button, then beside the ring.
-        for spot in [CGVector(dx: 0.5, dy: 0.78), CGVector(dx: 0.05, dy: 0.45)] {
+        // The cloud, below the ring, then beside it.
+        for spot in [CGVector(dx: 0.5, dy: 0.42), CGVector(dx: 0.5, dy: 0.78), CGVector(dx: 0.05, dy: 0.45)] {
             app.coordinate(withNormalizedOffset: spot).tap()
-            let done = app.buttons["Done"].firstMatch
-            XCTAssertTrue(done.waitForExistence(timeout: 5))
-            done.tap()
-            XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+            let page = app.staticTexts["your cycle"].firstMatch
+            XCTAssertTrue(page.waitForExistence(timeout: 5))
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(page.waitForNonExistence(timeout: 5))
         }
+    }
+
+    /// Says what's missing first; with four logged cycles, real patterns.
+    func testPatternsNeedCyclesThenShowHowOften() {
+        let app = launch("luteal", "-open", "tracker")
+        let learning = text(app, containing: "Still getting to know you")
+        XCTAssertTrue(learning.waitForExistence(timeout: 15))
+
+        app.launchArguments = ["-details", "-sampleHistory"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["your cycle so far"].waitForExistence(timeout: 15))
+        app.launchArguments = ["-open", "tracker"]
+        app.launch()
+        XCTAssertTrue(text(app, containing: "4 of 4 cycles").waitForExistence(timeout: 15))
+        XCTAssertFalse(learning.exists)
+        let details = app.buttons["Full details"].firstMatch
+        for _ in 0..<5 where !details.isHittable { app.swipeUp(velocity: .slow) }
+        details.tap()
+        XCTAssertTrue(app.staticTexts["your cycle so far"].waitForExistence(timeout: 5))
     }
 
     func testALatePeriodSaysWhyAndCanBeAdded() {

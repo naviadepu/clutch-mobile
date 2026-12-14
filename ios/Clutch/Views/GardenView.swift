@@ -21,7 +21,6 @@ struct GardenView: View {
     @State private var showDetails = false
     @State private var showProfile = false
     /// "your cycle": what she just logged, shown once the bouquet's put aside.
-    @State private var showRecap = false
     /// Putting the bouquet away: it shrinks into the Bouquets tile, a
     /// sparkle pops, then the cloud and her cycle come up.
     @State private var tucking = false
@@ -224,9 +223,6 @@ struct GardenView: View {
         }
         .sheet(isPresented: $showRequest) {
             RequestView()
-        }
-        .sheet(isPresented: $showRecap) {
-            CycleRecapView(onSeeEverything: { showDetails = true })
         }
         .sheet(isPresented: $showProfile) {
             ProfileView(signature: signature) { signature = $0 }
@@ -470,19 +466,19 @@ struct GardenView: View {
     private func goHome() { putAway() }
 
     /// Home once today's check-in is done: the cloud in her cycle wheel
-    /// and one button. Any tap that isn't on her name or the dock opens
-    /// today's recap. Today's bouquet lives in Bouquets, and a new period
+    /// and nothing else to press. Any tap that isn't on her name or the dock opens
+    /// "your cycle". Today's bouquet lives in Bouquets, and a new period
     /// is logged in Cycle.
     private var homeState: some View {
         VStack(spacing: 14) {
-            HomeCycleCloud { showRecap = true }
+            HomeCycleCloud { feature = .tracker }
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
             Spacer(minLength: 0)
         }
         .padding(.top, Self.belowTopBar + 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture { showRecap = true }
+        .onTapGesture { feature = .tracker }
     }
 
     /// The idle screen shown before today's deck begins: the glass orb that

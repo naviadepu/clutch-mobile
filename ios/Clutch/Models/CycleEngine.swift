@@ -249,7 +249,9 @@ struct CycleEngine {
             let changes = moodChanges[helper] ?? []
             return changes.isEmpty ? 0 : changes.reduce(0, +) / Double(changes.count)
         }
-        if let top = counts.max(by: { ($0.value, averageChange($0.key)) < ($1.value, averageChange($1.key)) }) {
+        // Still tied: the order they're listed in, so it's the same every time.
+        func place(_ helper: Helper) -> Int { -(Helper.allCases.firstIndex(of: helper) ?? 0) }
+        if let top = counts.max(by: { ($0.value, averageChange($0.key), place($0.key)) < ($1.value, averageChange($1.key), place($1.key)) }) {
             stats.topHelper = top.key
             stats.topHelperCount = top.value
         }

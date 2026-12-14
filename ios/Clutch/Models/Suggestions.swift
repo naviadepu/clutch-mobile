@@ -190,7 +190,7 @@ struct SuggestionEngine {
             return Suggestion(
                 id: "again-\(helper.rawValue)", kind: kind, basis: .pattern,
                 title: "Try \(helper.phrase) again",
-                why: "It helped on \(stats.topHelperCount) of your days with \(symptom.label).",
+                why: "It helped \(stats.topHelperCount) times when you logged \(symptom.label).",
                 detail: "This one comes from your own answers to \"what helped?\", not from general advice."
                     + (helper == .painRelief ? " Follow the label, and ask a pharmacist if you take anything else." : ""),
                 helper: helper, score: 5 + Double(min(stats.topHelperCount, 6)) * 0.1)

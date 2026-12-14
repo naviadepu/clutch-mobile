@@ -1,42 +1,37 @@
 import SwiftUI
 
 /// Home once today's check-in is done: the cloud sitting in her cycle
-/// wheel, where she is today, and a tap through to today's recap.
+/// wheel, where she is today, and a tap through to "your cycle".
 struct HomeCycleCloud: View {
     var onTap: () -> Void
 
     @StateObject private var model = TrackerModel()
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: onTap) {
-            VStack(spacing: 10) {
-                CycleWheel(model: model, diameter: 216)
+            VStack(spacing: 14) {
+                CycleWheel(model: model, diameter: 236, opensCycle: true)
                 if let line = HomeStatusCard.nextPeriod(model.status, engine: model.engine, on: model.today) {
                     Text(line)
-                        .font(.custom("DMSans-Regular", size: 14, relativeTo: .subheadline))
+                        .font(CycleType.text(14))
                         .foregroundStyle(Color.cardInk)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(.white.opacity(0.5), in: Capsule())
                 }
-                Text("Tap cloud for more")
-                    .font(.custom("DMSans-Regular", size: 15))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 11)
-                    .background(Color(hex: 0xD98AA5), in: Capsule())
-                    .shadow(color: Color(hex: 0xB0587F).opacity(0.3), radius: 10, y: 5)
-                    .scaleEffect(pulse ? 1.04 : 1)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: pulse)
-                    .onAppear { pulse = true }
             }
-            .padding(.horizontal, 24)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens today's recap")
+        .buttonStyle(RingPressStyle())
+        .accessibilityIdentifier("home-cycle")
+        .accessibilityHint("Opens your cycle")
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in model.reload() }
+    }
+}
+
+/// The ring gives a little under her finger.
+private struct RingPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.65), value: configuration.isPressed)
     }
 }
 
