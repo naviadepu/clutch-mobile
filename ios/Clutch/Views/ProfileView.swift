@@ -27,6 +27,7 @@ struct ProfileView: View {
             historyCard
             accountCard
         }
+        .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in data = DetailsData.load() }
         .sheet(isPresented: $importing, onDismiss: { data = DetailsData.load() }) { ImportView() }
         .fullScreenCover(isPresented: $redoingName) {
             NameEntryView(onSave: { image in
@@ -83,8 +84,8 @@ struct ProfileView: View {
         return Panel(padding: 18) {
             Text("YOUR DETAILS").detailsLabel()
             row("person", 0, "Age", profile.ageRange?.title ?? "Not set")
-            row("arrow.triangle.2.circlepath", 1, "Cycle", "\(engine.typicalCycleLength) days")
-            row("drop", 1, "Period", "\(engine.usualPeriodLength) days")
+            row("arrow.triangle.2.circlepath", 1, "Cycle", engine.knowsCycleLength ? "\(engine.predictedCycleLength) days" : "Not known yet")
+            row("drop", 1, "Period", engine.knowsPeriodLength ? "\(engine.usualPeriodLength) days" : "Not known yet")
             row("calendar", 2, "Last period", engine.periodStarts.last.map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "Not logged yet")
             birthControlRow(profile.birthControl)
             row("number", 4, "Cycles logged", "\(engine.plausibleCycles.count)")
@@ -145,27 +146,9 @@ struct ProfileView: View {
 
     /// Tap to set or change it: a menu of the same choices onboarding asks.
     private func birthControlRow(_ current: BirthControl?) -> some View {
-        Menu {
-            Picker("Birth control", selection: Binding(
-                get: { current },
-                set: { choice in
-                    var profile = CycleProfile.load() ?? CycleProfile()
-                    profile.birthControl = choice
-                    let id = OneTimeQuestion.birthControl.id
-                    profile.oneTimeCards[id, default: OneTimeCardState()].answered = true
-                    profile.oneTimeCards[id, default: OneTimeCardState()].answeredOn = .now
-                    profile.save()
-                    data = DetailsData.load()
-                }
-            )) {
-                ForEach(BirthControl.allCases) { choice in
-                    Text(choice.title).tag(Optional(choice))
-                }
-            }
-        } label: {
+        BirthControlMenu(current: current) {
             rowContent("pills", 3, "Birth control", current?.title ?? "Add")
         }
-        .buttonStyle(.plain)
     }
 
     private func row(_ symbol: String, _ palette: Int, _ title: String, _ value: String) -> some View {

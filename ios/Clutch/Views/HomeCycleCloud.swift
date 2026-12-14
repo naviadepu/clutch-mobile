@@ -12,21 +12,14 @@ struct HomeCycleCloud: View {
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 10) {
-                CycleWheel(model: model, diameter: 196)
-                if model.periodDay == nil, let phase = model.phase, let day = model.cycleDay {
-                    HStack(spacing: 6) {
-                        Image(systemName: phase.symbol)
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 20, height: 20)
-                            .background(phase.tint, in: Circle())
-                        Text("Day \(day) \u{00B7} \(phase.title.lowercased()) \u{00B7} \(phase.meaning)")
-                            .font(.custom("DMSans-Regular", size: 13))
-                            .foregroundStyle(Color.ink)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.white.opacity(0.5), in: Capsule())
+                CycleWheel(model: model, diameter: 216)
+                if let line = HomeStatusCard.nextPeriod(model.status, engine: model.engine, on: model.today) {
+                    Text(line)
+                        .font(.custom("DMSans-Regular", size: 14, relativeTo: .subheadline))
+                        .foregroundStyle(Color.cardInk)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(.white.opacity(0.5), in: Capsule())
                 }
                 HStack(spacing: 8) {
                     Image(systemName: "hand.tap.fill")
@@ -45,6 +38,7 @@ struct HomeCycleCloud: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: pulse)
                 .onAppear { pulse = true }
             }
+            .padding(.horizontal, 24)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens today's recap")

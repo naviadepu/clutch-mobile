@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Anything else going on?" Every symptom as a little cloud wearing how
-/// it feels, with the symptom's icon on its tummy. Tap to log it for the
+/// "Anything else going on?" Every symptom as a little cloud acting out
+/// how it feels. Tap to log it for the
 /// day, tap again to take it off.
 struct SymptomCloudPicker: View {
     var date: Date = .now
@@ -16,27 +16,26 @@ struct SymptomCloudPicker: View {
                 let on = picked.contains(symptom.id)
                 Button { toggle(symptom.id) } label: {
                     VStack(spacing: 4) {
-                        ZStack(alignment: .bottomTrailing) {
-                            FuzzyCloud(face: Self.face(for: symptom.id), gloomy: symptom.id == "low", paws: false)
-                                .frame(width: 62, height: 46)
-                                .scaleEffect(on ? 1.08 : 1)
-                                .saturation(on ? 1 : 0.6)
-                                .opacity(on ? 1 : 0.75)
-                            Image(systemName: LogIcon.symptom(symptom.id))
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(on ? .white : Color.cardInk)
-                                .frame(width: 24, height: 24)
-                                .background(on ? Color(hex: 0xD98AA5) : Color.white, in: Circle())
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
-                                .shadow(color: .black.opacity(0.08), radius: 3, y: 2)
-                                .offset(x: 4, y: 4)
-                        }
-                        .frame(height: 56)
-                        .background {
-                            if on {
-                                Circle().fill(Color.strawberry.opacity(0.7)).frame(width: 70, height: 70).blur(radius: 6)
+                        FuzzyCloud(face: Self.face(for: symptom.id), gloomy: symptom.id == "low", paws: false)
+                            .frame(width: 78, height: 60)
+                            .scaleEffect(on ? 1.08 : 1)
+                            .overlay(alignment: .bottomTrailing) {
+                                if on {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 22, height: 22)
+                                        .background(Color(hex: 0xD98AA5), in: Circle())
+                                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                                        .transition(.scale.combined(with: .opacity))
+                                }
                             }
-                        }
+                            .frame(height: 66)
+                            .background {
+                                if on {
+                                    Circle().fill(Color.strawberry.opacity(0.8)).frame(width: 78, height: 78).blur(radius: 6)
+                                }
+                            }
                         Text(symptom.label)
                             .font(.custom(on ? "DMSans-Regular" : "DMSans-Light", size: 12))
                             .foregroundStyle(Color.cardInk)
@@ -56,12 +55,18 @@ struct SymptomCloudPicker: View {
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in load() }
     }
 
-    /// How each cloud looks for its symptom.
+    /// Each cloud acts out its own symptom.
     static func face(for id: String) -> FuzzyCloud.Face {
         switch id {
-        case "poor-sleep": .sleepy
-        case "anxious", "stressed", "irritable": .focused
-        case "cravings": .happy
+        case "anxious": .anxious
+        case "low": .sad
+        case "irritable": .angry
+        case "cramps": .ouch
+        case "bloating": .puffed
+        case "headache": .dizzy
+        case "poor-sleep": .exhausted
+        case "cravings": .craving
+        case "stressed": .frazzled
         default: .soft
         }
     }

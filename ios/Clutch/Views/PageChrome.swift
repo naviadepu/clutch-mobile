@@ -5,19 +5,21 @@ import SwiftUI
 struct ClutchPage<Content: View>: View {
     let title: String
     var subtitle: String?
+    /// The cycle page's light, instead of the usual pink.
+    var glows = false
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ZStack {
-            AuraBackground()
+            if glows { GlowBackdrop().ignoresSafeArea() } else { AuraBackground() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title)
-                            .font(.custom("InterTight-SemiBold", size: 30))
-                            .tracking(-1.2)
+                            .font(glows ? CycleType.title(36) : .custom("InterTight-SemiBold", size: 30))
+                            .tracking(glows ? -1 : -1.2)
                             .foregroundStyle(Color.cardInk)
                         if let subtitle {
                             Text(subtitle)
@@ -39,13 +41,26 @@ struct ClutchPage<Content: View>: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.cardInk)
                     .frame(width: 36, height: 36)
-                    .background(Color.cream, in: Circle())
-                    .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
+                    .modifier(CloseButtonSurface(glass: glows))
             }
             .buttonStyle(.plain)
             .padding(.leading, 20)
             .padding(.top, 12)
             .accessibilityLabel("Close")
+        }
+    }
+}
+
+private struct CloseButtonSurface: ViewModifier {
+    let glass: Bool
+
+    func body(content: Content) -> some View {
+        if glass {
+            content.glass(Circle(), milk: 0.5)
+        } else {
+            content
+                .background(Color.cream, in: Circle())
+                .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
         }
     }
 }
@@ -80,6 +95,7 @@ struct IconBubble: View {
     let title: String
     var filled = false
     var size: CGFloat = 58
+    var font = Font.custom("DMSans-Regular", size: 12)
 
     var body: some View {
         VStack(spacing: 6) {
@@ -90,7 +106,7 @@ struct IconBubble: View {
                 .background(filled ? Color.strawberry : Color.cream, in: Circle())
                 .shadow(color: Color(hex: 0x4A3328).opacity(0.10), radius: 12, y: 6)
             Text(title)
-                .font(.custom("DMSans-Regular", size: 12))
+                .font(font)
                 .foregroundStyle(Color.cardInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

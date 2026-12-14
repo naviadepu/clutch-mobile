@@ -22,7 +22,7 @@ struct DetailsView: View {
                             .font(.custom("InterTight-SemiBold", size: 30))
                             .tracking(-1.2)
                             .foregroundStyle(Color.cardInk)
-                        Text(data.dayLabel)
+                        Text(data.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                             .font(.system(size: 15, design: .serif).italic())
                             .foregroundStyle(Color.cardInk.opacity(0.7))
                     }
@@ -106,57 +106,23 @@ struct DetailsView: View {
     }
 }
 
-/// Her cycle as one strip: a colored segment per phase with its icon, a
-/// marker on today, what today means in a line, and her own numbers.
+/// Where she is today, every phase with its usual days, and her own
+/// numbers (only the ones Clutch really knows).
 private struct CycleStripCard: View {
     let data: DetailsData
 
     var body: some View {
         let engine = data.engine
-        let length = max(engine.typicalCycleLength, 1)
-        let spans = engine.phaseSpans
-        let cycleDay = engine.cycleDay(for: data.date)
 
         Panel(padding: 20) {
             Text("YOUR CYCLE").detailsLabel()
-
-            GeometryReader { geo in
-                let unit = geo.size.width / CGFloat(length)
-                ZStack(alignment: .leading) {
-                    HStack(spacing: 3) {
-                        ForEach(spans, id: \.phase) { span in
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(span.phase.tint.opacity(data.phase == span.phase ? 1 : 0.55))
-                                .frame(width: max(unit * CGFloat(span.lastDay - span.firstDay + 1) - 3, 10))
-                                .overlay(
-                                    Image(systemName: span.phase.symbol)
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                )
-                        }
-                    }
-                    if let cycleDay {
-                        VStack(spacing: 3) {
-                            Text("today").font(.custom("DMSans-Regular", size: 9)).foregroundStyle(Color.cardInk)
-                            Capsule().fill(Color.cardInk).frame(width: 3, height: 40)
-                        }
-                        .offset(x: min(CGFloat(cycleDay) - 0.5, CGFloat(length)) * unit - 1.5, y: -8)
-                    }
-                }
-            }
-            .frame(height: 30)
-            .padding(.vertical, 8)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(data.dayLabel)
-
-            PhaseLegend(current: data.phase)
-
             TodayCycleSection(data: data)
-
-            HStack(spacing: 8) {
-                stat("\(engine.typicalCycleLength)", "day cycle")
-                stat("\(engine.usualPeriodLength)", "day period")
-                if let window = data.windowText { stat(window, "next period") }
+            PhaseTiles(engine: engine, current: data.phase)
+            if engine.knowsCycleLength || engine.knowsPeriodLength {
+                HStack(spacing: 8) {
+                    if engine.knowsCycleLength { stat("\(engine.predictedCycleLength)", "day cycle") }
+                    if engine.knowsPeriodLength { stat("\(engine.usualPeriodLength)", "day period") }
+                }
             }
         }
     }
@@ -273,19 +239,8 @@ struct DetailsData {
     var phase: CycleEngine.Phase? { engine.phase(for: date) }
     var dayPhrase: String { InsightCopy.dayPhrase(engine: engine, on: date) }
 
-    /// "Day 2 · Period" under the header.
-    var dayLabel: String {
-        if let periodDay = engine.periodDay(for: date) { return "Period, day \(periodDay)" }
-        guard let cycleDay = engine.cycleDay(for: date) else { return "Cycle day not known yet" }
-        return "Day \(cycleDay)" + (phase.map { " \u{00B7} \($0.title)" } ?? "")
-    }
-
-    /// "Oct 3 to 6" / "any day now".
-    var windowText: String? {
-        guard let window = engine.nextPeriodWindow(after: date) else { return nil }
-        if window.isLate { return "any day now" }
-        return Self.range(window.earliest, window.latest)
-    }
+    /// "Day 26 · Luteal phase (estimated)" under the header.
+    var dayLabel: String { CycleStatusCopy.line(engine.status(on: date)) }
 
     static func range(_ start: Date, _ end: Date) -> String {
         let calendar = Calendar.current
@@ -463,18 +418,6 @@ struct MatchRow: View {
                     .buttonStyle(.plain)
                 }
             }
-        }
-    }
-}
-
-extension CycleEngine.Phase {
-    /// Soft band colours from the existing palette.
-    var color: Color {
-        switch self {
-        case .period: CrosswordStyle.tilePink
-        case .rising: Color.strawberry
-        case .strongest: Color.matcha.opacity(0.45)
-        case .windingDown: OnboardingStyle.lavender.opacity(0.6)
         }
     }
 }

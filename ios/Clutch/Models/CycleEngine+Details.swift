@@ -22,6 +22,8 @@ extension CycleEngine {
         let dayIn = days(from: start, to: date)
         guard dayIn >= 0, dayIn < 12 else { return false }
         if (0...dayIn).contains(where: { log(on: day($0, from: start))?.periodEnded == true }) { return false }
+        // "No flow" is an answer: don't count a day she said wasn't one.
+        if let log = log(on: date), log.flow == .noFlow, !log.periodStarted { return false }
         if dayIn < usualPeriodLength { return true }
         let yesterday = log(on: day(-1, from: date))
         return yesterday?.flow?.isBleeding == true
@@ -47,20 +49,18 @@ extension CycleEngine {
     /// her cycles vary (at least 1 and at most 7 days either side).
     func nextPeriodWindow(after date: Date) -> PeriodWindow? {
         let today = calendar.startOfDay(for: date)
-        guard let last = cycleStart(for: today) else { return nil }
-        // Length from the median of her last 12 cycles (it beat the last 6,
-        // and Clue's average of 12, when backtested on real Clue history);
-        // the range from how much the last 6 varied.
-        let recent = plausibleCycles.suffix(6).map(\.length)
-        let longer = plausibleCycles.suffix(12).map(\.length)
-        let length = longer.count >= 2 ? Int(Self.median(longer.map(Double.init))!.rounded()) : typicalCycleLength
+        guard canPredictPeriod, let last = cycleStart(for: today) else { return nil }
+        // The range comes from how much her last 6 cycles varied.
         let spread: Int
-        if recent.count >= 2, let low = recent.min(), let high = recent.max() {
-            spread = min(7, max(1, Int((Double(high - low) / 2).rounded(.up))))
-        } else {
+        if let variation = recentVariation {
+            spread = min(7, max(1, Int((Double(variation) / 2).rounded(.up))))
+        } else if knowsCycleLength {
             spread = profile.cycleLength == nil ? 3 : 2
+        } else {
+            // Nothing known about her cycles: an average, and a wide range.
+            spread = 7
         }
-        let likely = day(length, from: last)
+        let likely = day(predictedCycleLength, from: last)
         let latest = day(spread, from: likely)
         guard latest >= today else {
             return PeriodWindow(earliest: today, likely: today, latest: day(spread, from: today), isLate: true)
@@ -68,25 +68,38 @@ extension CycleEngine {
         return PeriodWindow(earliest: day(-spread, from: likely), likely: likely, latest: latest, isLate: false)
     }
 
+    /// Cycles behind a prediction: the median of her last 12 beat the last
+    /// 6, and Clue's average of 12, when backtested on real Clue history.
+    static let predictionCycles = 12
+
+    var predictedCycleLength: Int {
+        let lengths = plausibleCycles.suffix(Self.predictionCycles).map(\.length)
+        guard lengths.count >= 2, let median = Self.median(lengths.map(Double.init)) else { return typicalCycleLength }
+        return Int(median.rounded())
+    }
+
     /// Within 3 days of the predicted window (or inside it): when the
-    /// "My period started" button shows on the first log card.
+    /// "My period started" button shows on the first log card. A very wide
+    /// window only counts from 3 days before the likely day, so she isn't
+    /// asked for two weeks running.
     func isNearPredictedPeriod(_ date: Date) -> Bool {
         guard !isOnPeriod(date), let window = nextPeriodWindow(after: date) else { return false }
         let today = calendar.startOfDay(for: date)
-        return today >= day(-3, from: window.earliest) && today <= day(3, from: window.latest)
+        let opens = max(window.earliest, day(-3, from: window.likely))
+        return today >= day(-3, from: opens) && today <= day(3, from: window.latest)
     }
 
     // MARK: - Typical phases
 
     enum Phase: String, CaseIterable {
-        case period, rising, strongest, windingDown
+        case period, follicular, ovulation, luteal
 
         var title: String {
             switch self {
             case .period: "Period"
-            case .rising: "Rising"
-            case .strongest: "Strongest"
-            case .windingDown: "Winding down"
+            case .follicular: "Follicular phase"
+            case .ovulation: "Estimated ovulation"
+            case .luteal: "Luteal phase"
             }
         }
     }
@@ -103,31 +116,24 @@ extension CycleEngine {
     static func typicalPhases(cycleLength: Int, periodLength: Int) -> [PhaseSpan] {
         let length = max(cycleLength, periodLength + 4)
         let ovulation = length - 14
-        let strongestFirst = max(periodLength + 1, ovulation - 2)
-        let strongestLast = min(length - 1, max(strongestFirst, ovulation + 1))
+        let ovulationFirst = max(periodLength + 1, ovulation - 2)
+        let ovulationLast = min(length - 1, max(ovulationFirst, ovulation + 1))
         var spans = [PhaseSpan(phase: .period, firstDay: 1, lastDay: periodLength)]
-        if strongestFirst > periodLength + 1 {
-            spans.append(PhaseSpan(phase: .rising, firstDay: periodLength + 1, lastDay: strongestFirst - 1))
+        if ovulationFirst > periodLength + 1 {
+            spans.append(PhaseSpan(phase: .follicular, firstDay: periodLength + 1, lastDay: ovulationFirst - 1))
         }
-        spans.append(PhaseSpan(phase: .strongest, firstDay: strongestFirst, lastDay: strongestLast))
-        spans.append(PhaseSpan(phase: .windingDown, firstDay: strongestLast + 1, lastDay: length))
+        spans.append(PhaseSpan(phase: .ovulation, firstDay: ovulationFirst, lastDay: ovulationLast))
+        spans.append(PhaseSpan(phase: .luteal, firstDay: ovulationLast + 1, lastDay: length))
         return spans
     }
 
     var phaseSpans: [PhaseSpan] {
-        Self.typicalPhases(cycleLength: typicalCycleLength, periodLength: usualPeriodLength)
+        Self.typicalPhases(cycleLength: predictedCycleLength, periodLength: usualPeriodLength)
     }
 
-    /// Her phase today. A period logged or still running always wins;
-    /// past the end of a typical cycle she's still winding down.
-    func phase(for date: Date) -> Phase? {
-        guard let cycleDay = cycleDay(for: date) else { return nil }
-        if isOnPeriod(date) { return .period }
-        let spans = phaseSpans
-        let found = spans.first { (max($0.firstDay, 1)...$0.lastDay).contains(cycleDay) }?.phase ?? .windingDown
-        // Her period ended early: those days count as rising.
-        return found == .period ? .rising : found
-    }
+    /// Her phase today, or nil when it can't honestly be named. See
+    /// `status(on:)` for why, and for whether it was logged or estimated.
+    func phase(for date: Date) -> Phase? { status(on: date).phase }
 
     // MARK: - What helps her
 

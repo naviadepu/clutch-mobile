@@ -24,7 +24,7 @@ struct ClutchApp: App {
                     DetailsView()
                 } else if let step = DebugLaunch.question {
                     DebugQuestionScreen(step: step)
-                } else if DebugLaunch.finishedGarden {
+                } else if DebugLaunch.finishedGarden || DebugPhaseCase.isOn {
                     GardenView()
                 } else {
                     LandingView()
@@ -39,6 +39,8 @@ struct ClutchApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 HealthSync.shared.syncIfConnected()
                 PeriodEditor.applyWidgetRequests()
+                // A new day or an app update can change what the widget should say.
+                WidgetBridge.setNeedsRefresh()
             }
         }
     }
@@ -52,6 +54,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         FirebaseBootstrap.configure()
         #if DEBUG
         _ = DebugLaunch.demoHistory
+        DebugPhaseCase.installIfAsked()
         #endif
         WidgetBridge.refresh()
         return true
@@ -176,6 +179,68 @@ struct DebugCardGallery: View {
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AuraBackground())
+    }
+}
+
+/// `-phaseCase <name>` replaces every saved log with one situation the
+/// cycle screens have to handle, then opens as usual (add `-open tracker`,
+/// `-recap` or `-details`, or nothing for home).
+enum DebugPhaseCase: String, CaseIterable {
+    case logged, assumed, follicular, ovulation, luteal, late, pill, implant, irregular, unknown, gap, none
+
+    static let isOn = ProcessInfo.processInfo.arguments.contains("-phaseCase")
+
+    static func installIfAsked() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let i = arguments.firstIndex(of: "-phaseCase"), arguments.indices.contains(i + 1),
+              let which = DebugPhaseCase(rawValue: arguments[i + 1]) else { return }
+        which.install()
+    }
+
+    /// Cycle day today, and the cycles before it, oldest first.
+    private var shape: (day: Int, cycles: [Int]) {
+        switch self {
+        case .logged: (2, [29, 28, 30])
+        case .assumed: (4, [29, 28, 30])
+        case .follicular: (9, [29, 28, 30])
+        case .ovulation, .pill: (15, [29, 28, 30])
+        case .luteal: (25, [29, 28, 30])
+        case .late: (34, [29, 28, 30])
+        case .irregular: (18, [24, 38, 29, 41])
+        case .implant, .unknown: (12, [])
+        case .gap: (75, [29, 28, 30])
+        case .none: (0, [])
+        }
+    }
+
+    private func install() {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("garden.log.") { defaults.removeObject(forKey: key) }
+        Walkthrough.isDone = true
+        var profile = CycleProfile()
+        profile.ageRange = .eighteenToTwentyFour
+        profile.onboardingComplete = true
+        if self == .pill { profile.birthControl = .pillPatchOrRing }
+        if self == .implant { profile.birthControl = .implantOrShot }
+        defer { profile.save() }
+        guard self != .none else { return }
+
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        var start = calendar.date(byAdding: .day, value: 1 - shape.day - shape.cycles.reduce(0, +), to: today)!
+        for length in shape.cycles + [nil as Int?] {
+            for d in 0..<5 {
+                let date = calendar.date(byAdding: .day, value: d, to: start)!
+                // "assumed": the last two days of this period aren't logged.
+                guard date <= today, !(self == .assumed && length == nil && d >= 2) else { break }
+                var log = DayLog(date: date, seed: d)
+                log.flow = d < 2 ? .heavy : .light
+                log.periodStarted = d == 0
+                DayLogStore.save(log)
+            }
+            if let length { start = calendar.date(byAdding: .day, value: length, to: start)! }
+        }
+        profile.lastPeriodStart = start
     }
 }
 

@@ -169,6 +169,9 @@ struct GardenView: View {
                     .padding(.trailing, 14)
             }
         }
+        // One fixed screen with no scrolling: past this, text would run into
+        // the next thing. The same words scale fully in Cycle.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .overlayPreferenceValue(WalkthroughAnchorKey.self) { anchors in
             if walkthroughStep != nil {
                 WalkthroughOverlay(anchors: anchors, step: $walkthroughStep)
@@ -254,7 +257,8 @@ struct GardenView: View {
     /// The cloud, always nearby: it reacts to today and opens its home.
     private var gardenCloud: some View {
         let moment = MascotMoment.make(at: .now, snapshot: CycleSnapshot.load())
-        let face: FuzzyCloud.Face = moment.scene == .sleep ? .sleepy : (moment.scene == .drizzle || moment.line.hasPrefix("Rough")) ? .soft : .happy
+        let face: FuzzyCloud.Face = moment.scene == .sleep ? .sleepy : (moment.scene == .drizzle || moment.line.hasPrefix("Rough")) ? .soft
+            : model.engine.phase(for: .now)?.cloud ?? .happy
         return Button { feature = .cloud } label: {
             FuzzyCloud(face: face, gloomy: moment.scene == .drizzle)
                 .frame(width: 74)
@@ -467,30 +471,40 @@ struct GardenView: View {
     /// (tap for today's recap), with the period chip below. Today's
     /// bouquet lives in Bouquets.
     private var homeState: some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 150)
+        VStack(spacing: 14) {
             HomeCycleCloud { showRecap = true }
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
             periodChip
-            Spacer(minLength: 120)
+            Spacer(minLength: 0)
         }
+        .padding(.top, Self.belowTopBar + 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// The idle screen shown before today's deck begins: the glass orb that
     /// starts the day, with the prompt written around it.
     private var startState: some View {
-        StartOrb(text: "log how you feel  \u{2726}  your garden fills  \u{2726}  tap to begin  \u{2726}  ") {
-            withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { didStart = true }
-        }
-        .walkthroughTarget(.checkIn)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .offset(y: 20)
-        .overlay(alignment: .bottom) {
+        VStack(spacing: 0) {
+            HomeStatusCard(engine: model.engine) { feature = .tracker }
+                .padding(.horizontal, 20)
+            Spacer(minLength: 4)
+            StartOrb(text: "log how you feel  \u{2726}  your garden fills  \u{2726}  tap to begin  \u{2726}  ") {
+                withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { didStart = true }
+            }
+            .scaleEffect(Self.orbScale)
+            .frame(width: 274 * Self.orbScale, height: 274 * Self.orbScale)
+            .walkthroughTarget(.checkIn)
+            Spacer(minLength: 4)
             periodChip
-                .padding(.bottom, 140)
         }
+        // Between the name at the top and the dock.
+        .padding(.top, Self.belowTopBar)
+        .padding(.bottom, 136)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    private static let orbScale: CGFloat = 0.86
+    private static let belowTopBar: CGFloat = 188
 
     /// Always here on the Today screen: "My period started", or which
     /// period day it is once one's running.

@@ -70,35 +70,3 @@ struct OnboardingPlan: Equatable {
         profile.cycleLength = cycleLength
     }
 }
-
-/// A rough phase from her last start and usual length, for the end of
-/// onboarding. Plain words, no medical claims.
-struct EstimatedPhase: Equatable {
-    let cycleDay: Int
-    let name: String
-    let note: String
-
-    init?(profile: CycleProfile, on date: Date, calendar: Calendar = .current) {
-        guard let start = profile.lastPeriodStart else { return nil }
-        let length = profile.effectiveCycleLength
-        let elapsed = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: date)).day ?? 0
-        guard elapsed >= 0 else { return nil }
-        let day = elapsed % length + 1
-        let ovulation = length - 14
-        cycleDay = day
-        switch day {
-        case ...profile.effectivePeriodLength:
-            name = "your period"
-            note = "Go easy on yourself these days."
-        case ..<(ovulation - 1):
-            name = "rising days"
-            note = "Energy often builds after a period."
-        case (ovulation - 1)...(ovulation + 1):
-            name = "mid-cycle"
-            note = "Many people feel their strongest around now."
-        default:
-            name = "pre-period days"
-            note = "Some people feel lower or more tired in this stretch."
-        }
-    }
-}

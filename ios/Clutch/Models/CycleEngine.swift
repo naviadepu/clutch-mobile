@@ -140,8 +140,8 @@ struct CycleEngine {
     func nextStart(after date: Date) -> Date? {
         let day = calendar.startOfDay(for: date)
         if let actual = periodStarts.first(where: { $0 > day }) { return actual }
-        guard let start = cycleStart(for: day) else { return nil }
-        let predicted = self.day(typicalCycleLength, from: start)
+        guard canPredictPeriod, let start = cycleStart(for: day) else { return nil }
+        let predicted = self.day(predictedCycleLength, from: start)
         return predicted > day ? predicted : nil
     }
 

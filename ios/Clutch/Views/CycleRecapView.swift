@@ -21,7 +21,7 @@ struct CycleRecapView: View {
     }
 
     var body: some View {
-        ClutchPage(title: "your cycle", subtitle: data.dayLabel) {
+        ClutchPage(title: "your cycle", subtitle: data.date.formatted(.dateTime.weekday(.wide).month(.wide).day())) {
             Panel(padding: 18) {
                 TodayCycleSection(data: data)
             }

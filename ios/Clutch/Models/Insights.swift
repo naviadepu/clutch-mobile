@@ -152,7 +152,7 @@ enum InsightCopy {
             }
             return text
         case .goodWindow:
-            return "You're in your strong days. Good time for the big stuff."
+            return "This part of your cycle usually goes well for you."
         case .earlyData:
             return "Logged. After your next period, Clutch can start showing your patterns."
         case .nothingToday:
@@ -191,9 +191,9 @@ enum InsightCopy {
                 : "Energy often starts to climb as your period ends."
         }
         switch engine.phase(for: date) {
-        case .rising: return "Energy often builds from here."
-        case .strongest: return "Many people feel their strongest around now."
-        case .windingDown:
+        case .follicular: return "Some people notice more energy from here."
+        case .ovulation: return "Some people feel more energetic around now."
+        case .luteal:
             if let offset = engine.backwardOffset(for: date), offset <= 5 {
                 return "The days before a period can feel heavier. Go gently."
             }
@@ -207,11 +207,11 @@ enum InsightCopy {
         switch phase {
         case .period:
             "Estrogen and progesterone are at their lowest right now. Some people feel tired or crampy on these days."
-        case .rising:
+        case .follicular:
             "Estrogen is climbing. Many people notice more energy and a brighter mood."
-        case .strongest:
+        case .ovulation:
             "Estrogen peaks around now, just before ovulation. Many people feel their most social and energetic."
-        case .windingDown:
+        case .luteal:
             "Progesterone rises after ovulation, then both hormones fall before your period. Some people feel calmer at first, then lower or more on edge near the end."
         }
     }

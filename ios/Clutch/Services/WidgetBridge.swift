@@ -37,22 +37,19 @@ enum WidgetBridge {
 
         for offset in 0..<21 {
             let day = engine.day(offset, from: today)
-            var cycleDay = engine.cycleDay(for: day)
+            let cycleDay = engine.cycleDay(for: day)
             var daysUntil = predictedNext.map { engine.days(from: day, to: $0) }
-            // Past the predicted start, count from the prediction instead.
-            if let next = predictedNext, day >= next {
-                cycleDay = engine.days(from: next, to: day) + 1
-                daysUntil = nil
-            }
             if let d = daysUntil, d <= 0 { daysUntil = nil }
 
             let kind: CycleDayState.Kind
-            let pastPrediction = predictedNext.map { day >= $0 } ?? false
-            if isPeriod(day: day, cycleDay: cycleDay, pastPrediction: pastPrediction, engine: engine) {
+            // A predicted period is never shown as one that's happening: from
+            // the predicted day the cloud keeps packing until she logs it.
+            let due = predictedNext.map { (0..<7).contains(engine.days(from: $0, to: day)) } ?? false
+            if engine.isOnPeriod(day) || engine.log(on: day)?.flow?.isBleeding == true {
                 kind = .period
             } else if let position = engine.position(for: day), hardPositions.contains(position) {
                 kind = .hard
-            } else if let d = daysUntil, d <= 2 {
+            } else if due || (daysUntil ?? .max) <= 2 {
                 kind = .beforePeriod
             } else {
                 kind = .normal
@@ -63,13 +60,5 @@ enum WidgetBridge {
             snapshot.days[CycleSnapshot.dayKey(for: day, calendar: calendar)] = CycleDayState(kind: kind, cycleDay: cycleDay, daysUntilPeriod: daysUntil)
         }
         return snapshot
-    }
-
-    /// A logged flow wins; then the engine's own "on her period" (which
-    /// respects Ended); past the predicted start, her usual length.
-    private static func isPeriod(day: Date, cycleDay: Int?, pastPrediction: Bool, engine: CycleEngine) -> Bool {
-        if let flow = engine.log(on: day)?.flow { return flow.isBleeding }
-        if pastPrediction, let cycleDay { return cycleDay <= engine.usualPeriodLength }
-        return engine.isOnPeriod(day)
     }
 }

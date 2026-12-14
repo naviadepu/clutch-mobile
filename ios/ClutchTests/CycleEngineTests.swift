@@ -323,7 +323,7 @@ final class CycleEngineTests: XCTestCase {
 
     func testTypicalPhasesCoverTheCycle() {
         let spans = CycleEngine.typicalPhases(cycleLength: 28, periodLength: 5)
-        XCTAssertEqual(spans.map(\.phase), [.period, .rising, .strongest, .windingDown])
+        XCTAssertEqual(spans.map(\.phase), [.period, .follicular, .ovulation, .luteal])
         XCTAssertEqual(spans.first?.firstDay, 1)
         XCTAssertEqual(spans.last?.lastDay, 28)
         XCTAssertEqual(spans[2].firstDay...spans[2].lastDay, 12...15, "around day 14")
@@ -439,8 +439,8 @@ final class CycleEngineTests: XCTestCase {
     func testWhyTopicsOnlyShowWhenTheyConnect() {
         let library = LearnLibrary.shared
         XCTAssertEqual(library.topic(for: .init(symptoms: ["cravings"]))?.id, "cravings-period")
-        XCTAssertEqual(library.topic(for: .init(symptoms: ["low"], phase: .windingDown))?.id, "pmdd-hormone-sensitivity")
-        XCTAssertNil(library.topic(for: .init(symptoms: ["low"], phase: .rising)), "no random trivia")
+        XCTAssertEqual(library.topic(for: .init(symptoms: ["low"], phase: .luteal))?.id, "pmdd-hormone-sensitivity")
+        XCTAssertNil(library.topic(for: .init(symptoms: ["low"], phase: .follicular)), "no random trivia")
         XCTAssertNil(library.topic(for: .init()))
         XCTAssertEqual(library.topic(for: .init(phase: .period, insights: ["lowEnergyOnPeriod", "cyclePhases"]))?.id, "energy-dip-period")
     }

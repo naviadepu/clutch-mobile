@@ -37,7 +37,20 @@ enum CloudPalette {
 /// The cloud on its own, any size: plush body, glossy eyes, blush, and
 /// (optionally) two paws resting in front.
 struct FuzzyCloud: View {
-    enum Face { case happy, sleepy, soft, focused }
+    enum Face: CaseIterable {
+        case happy, sleepy, soft, focused
+        // Acting out a symptom, then a cycle phase: see CloudExpressions.
+        case anxious, sad, angry, ouch, puffed, dizzy, exhausted, craving, frazzled
+        case cozy, sprouting, glowing, mellow
+
+        /// The four resting faces the widget scenes use.
+        var isResting: Bool {
+            switch self {
+            case .happy, .sleepy, .soft, .focused: true
+            default: false
+            }
+        }
+    }
 
     var face: Face = .happy
     /// Greyer on drizzly days.
@@ -118,8 +131,10 @@ struct FuzzyCloud: View {
                 layer.fill(Path(ellipseIn: CGRect(x: w * 0.1, y: h * 0.82, width: w * 0.8, height: h * 0.3)), with: .color(shade.opacity(0.5)))
             }
 
-            drawFace(in: &context, w: w, h: h)
+            if face.isResting { drawFace(in: &context, w: w, h: h) }
             if paws { CloudPaws.draw(in: &context, w: w, h: h, light: light, shade: shade) }
+            // Over the paws, so it can hold something in them.
+            if !face.isResting { drawExpression(in: &context, w: w, h: h) }
         }
         .aspectRatio(1.3, contentMode: .fit)
     }
@@ -172,6 +187,8 @@ struct FuzzyCloud: View {
         case .sleepy:
             let r = w * 0.012
             mouth.addEllipse(in: CGRect(x: w * 0.5 - r, y: y, width: r * 2, height: r * 2.4))
+        default:
+            break
         }
         context.stroke(mouth, with: .color(CloudPalette.eye), style: StrokeStyle(lineWidth: max(1, w * 0.013), lineCap: .round, lineJoin: .round))
     }
