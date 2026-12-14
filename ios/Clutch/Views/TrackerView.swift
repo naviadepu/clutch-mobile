@@ -77,6 +77,30 @@ final class TrackerModel: ObservableObject {
         return message
     }
 
+    /// Flow from the log page, where every choice (and taking it back) is
+    /// allowed on any past day. No undo bar: the page has its own.
+    func logFlow(_ flow: Flow?, on date: Date) {
+        let day = Calendar.current.startOfDay(for: date)
+        guard day <= today else { return }
+        let wasPeriod = mark(for: day).isPeriod
+
+        if flow?.isBleeding == true {
+            // Next to a period, the day joins it. On its own, the engine
+            // decides whether it's a new start.
+            if !wasPeriod, isStart(engine.day(1, from: day)) || mark(for: engine.day(-1, from: day)).isPeriod { applyToggle(day) }
+        } else if wasPeriod, isStart(day) || flow == .noFlow {
+            // A first day moves the start on; "none" later ends the period.
+            if mark(for: day) == .assumed && !isStart(day) { PeriodEditor.markEnd(day) } else if mark(for: day) == .period { applyToggle(day) }
+        }
+
+        var log = DayLogStore.loadOrCreate(for: day)
+        log.flow = flow
+        if flow != .noFlow { log.periodEnded = false }
+        log.track(.flow)
+        DayLogStore.save(log)
+        changed()
+    }
+
     @discardableResult
     private func applyToggle(_ date: Date) -> String? {
         let calendar = Calendar.current
@@ -182,6 +206,8 @@ struct TrackerView: View {
     @State private var note: String?
     /// What the last tap on the calendar changed.
     @State private var dayNote: String?
+    /// The day open on the log page.
+    @State private var logging: LoggedDay?
     @State private var importing = false
     @State private var showingBasis = false
     /// The phase she tapped, on the ring or its tile; nil shows today's.
@@ -195,6 +221,7 @@ struct TrackerView: View {
             if model.cycleDay != nil { estimates }
             PhasePicker(engine: model.engine, today: model.status.phase, picked: $picked)
 
+            logButton
             actions
 
             GlassPanel {
@@ -225,6 +252,7 @@ struct TrackerView: View {
         }
         .overlay(alignment: .bottom) { UndoToast().padding(.bottom, 24) }
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in model.reload() }
+        .sheet(item: $logging) { LogDayView(date: $0.date) }
         .sheet(isPresented: $importing, onDismiss: model.reload) { ImportView() }
         .sheet(isPresented: $pickingStart) {
             NavigationStack {
@@ -280,6 +308,29 @@ struct TrackerView: View {
         .foregroundStyle(Color.cardInk)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: Log
+
+    private struct LoggedDay: Identifiable {
+        let date: Date
+        var id: Date { date }
+    }
+
+    private var logButton: some View {
+        let count = model.engine.log(on: model.today)?.answeredSections.count ?? 0
+        return Button { logging = LoggedDay(date: model.today) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: count == 0 ? "plus" : "checkmark").font(.system(size: 14, weight: .semibold))
+                Text(count == 0 ? "Log today" : "Today \u{00B7} \(count) logged").font(CycleType.strong(17))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .roseGlow(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens today's log")
     }
 
     // MARK: Actions
@@ -347,7 +398,7 @@ struct TrackerView: View {
             .foregroundStyle(Color.cardInk)
             .buttonStyle(.plain)
 
-            Text(dayNote ?? "Tap a day to add or remove it. Press and hold for flow.")
+            Text(dayNote ?? "Tap a day to see or change it. Press and hold for flow.")
                 .font(dayNote == nil ? CycleType.text(13) : CycleType.strong(13))
                 .foregroundStyle(dayNote == nil ? Color.cardSoft : Color.cardInk)
                 .multilineTextAlignment(.center)
@@ -365,8 +416,9 @@ struct TrackerView: View {
             }
 
             HStack(spacing: 14) {
-                legendItem(Circle().fill(CycleEngine.Phase.period.flow), "logged")
+                legendItem(Circle().fill(CycleEngine.Phase.period.flow), "period")
                 legendItem(Circle().strokeBorder(Color(hex: 0xD42E6C), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])), "estimated")
+                legendItem(Circle().fill(Color.cardInk.opacity(0.55)).frame(width: 5, height: 5), "logged")
                 legendItem(Circle().fill(Color.matcha.opacity(0.6)).frame(width: 5, height: 5), "often harder")
             }
             .frame(maxWidth: .infinity)
@@ -384,12 +436,13 @@ struct TrackerView: View {
         let mark = model.mark(for: day)
         let isToday = Calendar.current.isDate(day, inSameDayAs: model.today)
         let pink = CycleEngine.Phase.period.flow
+        let hasMore = model.engine.log(on: day)?.answeredSections.contains { $0 != .flow } == true
         return Button {
             if day > model.today {
-                dayNote = "That's a guess for later. Tap past days to change your period."
-            } else if model.togglePeriodDay(day) != nil {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                dayNote = "That's a guess for later. Tap a past day to log it."
+            } else {
                 dayNote = nil
+                logging = LoggedDay(date: day)
             }
         } label: {
             VStack(spacing: 2) {
@@ -406,7 +459,11 @@ struct TrackerView: View {
                         }
                     }
                     .overlay { if isToday { Circle().strokeBorder(Color.cardInk, lineWidth: 1.2) } }
-                Circle().fill(Color.matcha.opacity(model.isUsuallyHard(day) ? 0.6 : 0)).frame(width: 4, height: 4)
+                HStack(spacing: 2) {
+                    if hasMore { Circle().fill(Color.cardInk.opacity(0.55)).frame(width: 4, height: 4) }
+                    if model.isUsuallyHard(day) { Circle().fill(Color.matcha.opacity(0.6)).frame(width: 4, height: 4) }
+                }
+                .frame(height: 4)
             }
         }
         .buttonStyle(.plain)
@@ -421,10 +478,9 @@ struct TrackerView: View {
                 }
             }
         }
-        .accessibilityLabel(day.formatted(date: .complete, time: .omitted) + spoken(mark))
+        .accessibilityLabel(day.formatted(date: .complete, time: .omitted) + spoken(mark) + (hasMore ? ", has a log" : ""))
         .accessibilityHint(day > model.today ? "A day that hasn't happened yet"
-            : mark == .period ? "Takes this day off your period"
-            : mark == .assumed ? "Confirms this as a period day" : "Adds this day to your period")
+            : "Opens this day's log")
     }
 
     private func spoken(_ mark: TrackerModel.DayMark) -> String {

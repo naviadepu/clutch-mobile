@@ -6,7 +6,7 @@ final class AppRouter: ObservableObject {
     static let shared = AppRouter()
 
     enum Route: String, Identifiable {
-        case today, tracker, cloud, windDown = "wind-down", journal, request, importData = "import", profile
+        case today, tracker, log, cloud, windDown = "wind-down", journal, request, importData = "import", profile
         var id: String { rawValue }
     }
 

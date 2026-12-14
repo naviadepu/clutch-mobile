@@ -200,6 +200,34 @@ extension FuzzyCloud {
             }
             context.stroke(scribble, with: .color(CloudPalette.eye.opacity(0.75)), style: thin)
 
+        // MARK: Moods. Plain and bold, since they're shown small.
+
+        // Low: looking down with a small frown.
+        case .down:
+            blush(opacity: 0.5)
+            for x in [left, right] { eye(x, scale: 0.95, shine: -0.3) }
+            curve(p(0.44, 0.63), p(0.50, 0.575), p(0.56, 0.63))
+
+        // Okay: a straight little mouth.
+        case .flat:
+            blush(opacity: 0.6)
+            for x in [left, right] { eye(x) }
+            stroke([p(0.445, 0.60), p(0.555, 0.60)])
+
+        // Good: open eyes and a proper smile.
+        case .smiling:
+            blush(size: 1.1)
+            for x in [left, right] { eye(x) }
+            curve(p(0.42, 0.565), p(0.50, 0.665), p(0.58, 0.565))
+
+        // Great: eyes shut with joy, mouth wide open.
+        case .beaming:
+            blush(size: 1.25, opacity: 0.9)
+            for x in [left, right] {
+                curve(CGPoint(x: x - w * 0.06, y: eyeY + h * 0.03), CGPoint(x: x, y: eyeY - h * 0.10), CGPoint(x: x + w * 0.06, y: eyeY + h * 0.03))
+            }
+            openMouth(CGRect(x: w * 0.41, y: h * 0.545, width: w * 0.18, height: h * 0.09), tongue: true)
+
         // MARK: Phases
 
         // Menstrual: eyes closed, snug.

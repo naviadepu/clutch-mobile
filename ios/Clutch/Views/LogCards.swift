@@ -159,7 +159,15 @@ struct ChipsCard: View {
     let symptoms: [Symptom]
     let onDone: ([String]) -> Void
 
-    @State private var chosen: Set<String> = []
+    @State private var chosen: Set<String>
+
+    /// `already` is what she logged before getting to this card, so
+    /// finishing it doesn't wipe that.
+    init(symptoms: [Symptom], already: [String] = [], onDone: @escaping ([String]) -> Void) {
+        self.symptoms = symptoms
+        self.onDone = onDone
+        _chosen = State(initialValue: Set(already).intersection(symptoms.map(\.id)))
+    }
 
     var body: some View {
         CrosswordCard(word: "anything else", question: "Anything else today?", aura: 3) {

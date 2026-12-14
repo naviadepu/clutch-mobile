@@ -42,6 +42,13 @@ struct FuzzyCloud: View {
         // Acting out a symptom, then a cycle phase: see CloudExpressions.
         case anxious, sad, angry, ouch, puffed, dizzy, exhausted, craving, frazzled
         case cozy, sprouting, glowing, mellow
+        // Moods that don't have a face above.
+        case down, flat, smiling, beaming
+
+        /// Mood 1 (awful) to 5 (great).
+        static func mood(_ level: Int) -> Face {
+            [.sad, .down, .flat, .smiling, .beaming][min(max(level, 1), 5) - 1]
+        }
 
         /// The four resting faces the widget scenes use.
         var isResting: Bool {

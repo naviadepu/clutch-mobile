@@ -727,7 +727,7 @@ private struct SwipeDeck: View {
     private func content(for deckCard: DeckCard) -> some View {
         switch deckCard {
         case .mood:
-            LevelCard(word: "mood", aura: 0, question: "How's your mood today?", titles: LevelScale.moodTitles, icon: { AnyView(MoodFace(level: $0)) }) { level in
+            LevelCard(word: "mood", aura: 0, question: "How's your mood today?", titles: LevelScale.moodTitles, icon: { AnyView(FuzzyCloud(face: .mood($0), paws: false).frame(width: 46).accessibilityHidden(true)) }) { level in
                 answer("Mood: \(LevelScale.moodTitles[level - 1].lowercased()).") { model.answerMood(level) }
             }
 
@@ -737,7 +737,7 @@ private struct SwipeDeck: View {
             }
 
         case .chips:
-            ChipsCard(symptoms: model.chipOrder) { ids in
+            ChipsCard(symptoms: model.chipOrder, already: model.log.symptoms) { ids in
                 answer(ids.isEmpty ? "Nothing else today." : "Noted.") { model.answerChips(ids) }
             }
 

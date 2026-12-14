@@ -61,7 +61,58 @@ enum LogIcon {
         case "poor-sleep": "moon.zzz"
         case "cravings": "birthday.cake"
         case "stressed": "tornado"
+        case "backache": "figure.flexibility"
+        case "tender-breasts": "heart"
+        case "nausea": "water.waves"
         case "none": "checkmark"
+        default: "circle"
+        }
+    }
+
+    static func flow(_ flow: Flow) -> String {
+        switch flow {
+        case .noFlow: "checkmark"
+        case .spotting: "circle.dotted"
+        case .light: "drop"
+        case .medium: "drop.halffull"
+        case .heavy: "drop.fill"
+        }
+    }
+
+    /// 0 (none) – 3 (severe).
+    static func pain(_ level: Int) -> String {
+        ["checkmark", "bolt", "bolt.fill", "bolt.trianglebadge.exclamationmark"][min(max(level, 0), 3)]
+    }
+
+    /// 1 (poor) – 4 (great).
+    static func sleep(_ quality: Int) -> String {
+        ["moon.haze", "moon", "moon.fill", "moon.stars"][min(max(quality, 1), 4) - 1]
+    }
+
+    /// 1 less, 2 usual, 3 more.
+    static func appetite(_ level: Int) -> String {
+        ["minus", "fork.knife", "plus"][min(max(level, 1), 3) - 1]
+    }
+
+    /// The log page's other answers, by the ids in `DayLog.detailTitles`.
+    static func detail(_ id: String) -> String {
+        switch id {
+        case "spotting": flow(.spotting)
+        case "pain": "bolt"
+        case "sleep": "moon"
+        case "appetite": "fork.knife"
+        case "rest": "sofa"
+        case "walk": "figure.walk"
+        case "run": "figure.run"
+        case "strength": "dumbbell"
+        case "yoga": "figure.yoga"
+        case "dance": "figure.dance"
+        case "sports": "tennis.racket"
+        case "clear": "sparkles"
+        case "breakout": "circle.hexagongrid"
+        case "oily": "drop.circle"
+        case "dry": "sun.max"
+        case "sensitive": "hand.raised"
         default: "circle"
         }
     }

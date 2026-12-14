@@ -48,7 +48,7 @@ struct DoctorSummaryContent: Equatable {
         // The last 90 days, today included.
         let since = engine.day(-(windowDays - 1), from: today)
         let recent = engine.logs.filter { $0.date >= since }
-        for symptom in Symptom.catalog {
+        for symptom in Symptom.all {
             let days = recent.filter { $0.said(symptom.id) }.count
             guard days > 0 else { continue }
             let stats = engine.stats(for: symptom.id)

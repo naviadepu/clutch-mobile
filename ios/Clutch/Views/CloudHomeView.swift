@@ -94,6 +94,7 @@ struct FeatureScreen: View {
     var body: some View {
         switch route {
         case .tracker: TrackerView()
+        case .log: LogDayView()
         case .journal: JournalView()
         case .windDown: WindDownView()
         case .request: RequestView()

@@ -37,13 +37,13 @@ struct SymptomPicker: View {
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in load() }
     }
 
-    private static func palette(_ id: String) -> GlowPalette {
+    static func palette(_ id: String) -> GlowPalette {
         switch id {
-        case "cramps", "irritable": .rose
-        case "cravings", "bloating": .amber
+        case "cramps", "irritable", "tender-breasts": .rose
+        case "cravings", "bloating", "backache": .amber
         case "low", "poor-sleep": .dusk
         case "anxious", "headache": .violet
-        case "stressed": .aqua
+        case "stressed", "nausea": .aqua
         default: .pearl
         }
     }
@@ -54,12 +54,7 @@ struct SymptomPicker: View {
 
     private func toggle(_ id: String) {
         var log = DayLogStore.loadOrCreate(for: Calendar.current.startOfDay(for: date))
-        if log.symptoms.contains(id) {
-            log.symptoms.removeAll { $0 == id }
-        } else {
-            log.symptoms.append(id)
-            log.skipped.removeAll { $0 == id }
-        }
+        log.toggleSymptom(id)
         DayLogStore.save(log)
         picked = Set(log.symptoms)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()

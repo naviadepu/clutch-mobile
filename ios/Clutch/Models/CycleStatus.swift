@@ -150,7 +150,7 @@ enum CycleStatusCopy {
         case .period(_, isLogged: true), .estimated:
             return nil
         case .period(_, isLogged: false):
-            return "No bleeding logged today"
+            return engine.log(on: engine.calendar.startOfDay(for: .now))?.flow == .spotting ? "Spotting logged today" : "No bleeding logged today"
         case let .late(days):
             return "\(days) day\(days == 1 ? "" : "s") past the estimate"
         case let .unavailable(reason):

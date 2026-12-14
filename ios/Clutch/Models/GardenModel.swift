@@ -98,7 +98,7 @@ struct BouquetStyle: Equatable {
         case .light: colorDepth = 0.35
         case .medium: colorDepth = 0.65
         case .heavy: colorDepth = 1
-        case .noFlow, nil: colorDepth = 0
+        case .noFlow, .spotting, nil: colorDepth = 0
         }
         stemBoost = log.energy.map { CGFloat($0 - 3) * 10 } ?? 0
         leaves = min(log.symptoms.count, Symptom.catalog.count)
@@ -191,10 +191,11 @@ final class GardenModel: ObservableObject {
     }
 
     /// "Anything else?": the chips she picked are yes, the rest no. None
-    /// is an empty pick.
+    /// is an empty pick. Symptoms only the log page has are left alone.
     func answerChips(_ symptomIDs: [String]) {
-        log.symptoms = Symptom.catalog.map(\.id).filter(symptomIDs.contains)
-        log.skipped = Symptom.catalog.map(\.id).filter { !symptomIDs.contains($0) }
+        let asked = Symptom.catalog.map(\.id)
+        log.symptoms = asked.filter(symptomIDs.contains) + log.symptoms.filter { !asked.contains($0) }
+        log.skipped = asked.filter { !symptomIDs.contains($0) } + log.skipped.filter { !asked.contains($0) }
         complete(.chips)
     }
 

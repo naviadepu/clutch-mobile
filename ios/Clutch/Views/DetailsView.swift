@@ -455,7 +455,8 @@ private struct TodayLineCard: View {
         if data.today.periodEnded { items.append("Period ended") }
         if let mood = data.today.mood { items.append("Mood: \(LevelScale.moodTitles[mood - 1].lowercased())") }
         if let energy = data.today.energy { items.append("Energy: \(LevelScale.energyTitles[energy - 1].lowercased())") }
-        items += Symptom.catalog.filter { data.today.said($0.id) }.map(\.label)
+        items += Symptom.all.filter { data.today.said($0.id) }.map(\.label)
+        items += data.today.detailTitles.map(\.title)
         if data.today.nothingToday { items.append("Nothing today") }
         return items
     }

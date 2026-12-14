@@ -124,6 +124,17 @@ extension View {
     func glass<S: InsettableShape>(_ shape: S, milk: Double = 0.42, lifted: Bool = true) -> some View {
         modifier(Glass(shape: shape, milk: milk, lifted: lifted))
     }
+
+    /// The filled rose button.
+    func roseGlow<S: InsettableShape>(_ shape: S) -> some View {
+        background {
+            shape
+                .fill(LinearGradient(colors: [Color(hex: 0xE8548A), .rose], startPoint: .top, endPoint: .bottom))
+                .overlay { shape.strokeBorder(.white.opacity(0.55), lineWidth: 1) }
+                .shadow(color: Color.rose.opacity(0.32), radius: 14, y: 7)
+        }
+        .contentShape(shape)
+    }
 }
 
 // MARK: - Spheres
@@ -205,6 +216,8 @@ struct GlowDisc: View {
     var palette: GlowPalette = .rose
     var on = false
     var size: CGFloat = 58
+    /// The cloud making this face, instead of the symbol.
+    var cloud: FuzzyCloud.Face?
 
     var body: some View {
         ZStack {
@@ -220,9 +233,16 @@ struct GlowDisc: View {
         .clipShape(Circle())
         .overlay { Circle().strokeBorder(.white.opacity(0.95), lineWidth: 1) }
         .overlay {
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.35, weight: on ? .medium : .light))
-                .foregroundStyle(on ? Color.white : Color.cardInk)
+            Group {
+                if let cloud {
+                    // A little wider than the disc, so its face stays readable.
+                    FuzzyCloud(face: cloud, paws: false).frame(width: size * 1.16).fixedSize()
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: size * 0.35, weight: on ? .medium : .light))
+                        .foregroundStyle(on ? Color.white : Color.cardInk)
+                }
+            }
                 .shadow(color: on ? palette.deep.opacity(0.9) : .clear, radius: 3)
         }
         .shadow(color: palette.deep.opacity(on ? 0.42 : 0.14), radius: on ? 12 : 8, y: on ? 5 : 4)

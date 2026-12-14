@@ -63,6 +63,23 @@ struct DayLog: Codable, Equatable {
     /// harder day.
     var premenstrual: Bool?
 
+    // From the log page. `nil` always means not logged, never "no".
+
+    /// 0 (none) – 3 (severe).
+    var pain: Int?
+    /// 1 (poor) – 4 (great). Read it through `sleepQuality`.
+    var sleep: Int?
+    /// 1 less, 2 usual, 3 more.
+    var appetite: Int?
+    /// `Exercise` ids; empty is an explicit rest day.
+    var exercise: [String]?
+    /// `SkinChange` ids; empty is explicitly clear.
+    var skin: [String]?
+    /// Private. Never leaves the phone or shows outside the log page.
+    var note: String?
+    /// The `LogSection`s she answered herself outside the check-in.
+    var tracked: [String] = []
+
     init(date: Date, seed: Int) {
         self.date = date
         self.seed = seed
@@ -70,7 +87,7 @@ struct DayLog: Codable, Equatable {
 
     /// Anything at all was logged — what counts toward a usable cycle.
     var isLogged: Bool {
-        completed || nothingToday || !answeredCards.isEmpty || flow != nil || periodStarted || legacySymptoms != nil
+        completed || nothingToday || !answeredCards.isEmpty || flow != nil || periodStarted || legacySymptoms != nil || !tracked.isEmpty
     }
 
     func said(_ symptomID: String) -> Bool { symptoms.contains(symptomID) }
@@ -84,7 +101,8 @@ struct DayLog: Codable, Equatable {
 extension DayLog {
     private enum CodingKeys: String, CodingKey {
         case date, seed, version, flow, mood, energy, symptoms, skipped, helped, helpedNextDay,
-             nothingToday, periodStarted, periodEnded, milestone, answeredCards, leadCard, planted, completed, moodSwings, legacySymptoms, legacySkipped, importedFrom, premenstrual
+             nothingToday, periodStarted, periodEnded, milestone, answeredCards, leadCard, planted, completed, moodSwings, legacySymptoms, legacySkipped, importedFrom, premenstrual,
+             pain, sleep, appetite, exercise, skin, note, tracked
     }
 
     init(from decoder: Decoder) throws {
@@ -121,6 +139,13 @@ extension DayLog {
         legacySkipped = try c.decodeIfPresent([String].self, forKey: .legacySkipped)
         importedFrom = try c.decodeIfPresent(String.self, forKey: .importedFrom)
         premenstrual = try c.decodeIfPresent(Bool.self, forKey: .premenstrual)
+        pain = try c.decodeIfPresent(Int.self, forKey: .pain)
+        sleep = try c.decodeIfPresent(Int.self, forKey: .sleep)
+        appetite = try c.decodeIfPresent(Int.self, forKey: .appetite)
+        exercise = try c.decodeIfPresent([String].self, forKey: .exercise)
+        skin = try c.decodeIfPresent([String].self, forKey: .skin)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        tracked = try c.decodeIfPresent([String].self, forKey: .tracked) ?? []
     }
 
     /// Version 1 → 2. "feeling low" and "anxious" already used the ids the

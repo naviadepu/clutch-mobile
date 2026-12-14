@@ -161,7 +161,7 @@ struct DebugCardGallery: View {
 
     private var cards: [AnyView] {
         [
-            AnyView(LevelCard(word: "mood", aura: 0, question: "How's your mood today?", titles: LevelScale.moodTitles, icon: { AnyView(MoodFace(level: $0)) }) { _ in }),
+            AnyView(LevelCard(word: "mood", aura: 0, question: "How's your mood today?", titles: LevelScale.moodTitles, icon: { AnyView(FuzzyCloud(face: .mood($0), paws: false).frame(width: 46).accessibilityHidden(true)) }) { _ in }),
             AnyView(LevelCard(word: "energy", aura: 1, question: "How's your energy today?", titles: LevelScale.energyTitles, icon: { LogIcon.image(LogIcon.energy($0), size: 15) }) { _ in }),
             AnyView(ChipsCard(symptoms: Symptom.catalog) { _ in }),
             AnyView(FlowCard(onPick: { _ in }, onEnded: {})),

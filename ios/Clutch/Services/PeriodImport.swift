@@ -101,8 +101,8 @@ enum PeriodImport {
             if hasOwnAnswers(log) {
                 var kept = log
                 kept.importedFrom = nil
-                if !log.answeredCards.contains("flow") { kept.flow = nil }
-                if !log.answeredCards.contains("mood") { kept.mood = nil }
+                if !log.answeredCards.contains("flow") && !log.tracked.contains("flow") { kept.flow = nil }
+                if !log.answeredCards.contains("mood") && !log.tracked.contains("mood") { kept.mood = nil }
                 kept.premenstrual = nil
                 DayLogStore.save(kept)
             } else {
@@ -132,7 +132,7 @@ enum PeriodImport {
     private static func hasOwnAnswers(_ log: DayLog) -> Bool {
         // A mood alone may have come from an import; answers she gave in
         // Clutch are in `answeredCards`.
-        log.completed || log.nothingToday || !log.answeredCards.isEmpty || log.legacySymptoms != nil
+        log.completed || log.nothingToday || !log.answeredCards.isEmpty || !log.tracked.isEmpty || log.legacySymptoms != nil
     }
 
     /// An onboarding guess for her last period gives way to the real date
@@ -153,9 +153,10 @@ extension Flow {
     var rank: Int {
         switch self {
         case .noFlow: 0
-        case .light: 1
-        case .medium: 2
-        case .heavy: 3
+        case .spotting: 1
+        case .light: 2
+        case .medium: 3
+        case .heavy: 4
         }
     }
 }

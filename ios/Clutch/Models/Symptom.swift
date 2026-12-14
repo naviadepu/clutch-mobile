@@ -23,8 +23,17 @@ extension Symptom {
         Symptom(id: "stressed", label: "stressed", question: "Feeling stressed today?"),
     ]
 
+    /// Only on the log page, so the check-in card stays short.
+    static let more: [Symptom] = [
+        Symptom(id: "backache", label: "backache", question: "Back aching today?"),
+        Symptom(id: "tender-breasts", label: "sore breasts", question: "Sore or tender breasts today?"),
+        Symptom(id: "nausea", label: "nausea", question: "Feeling sick today?"),
+    ]
+
+    static let all = catalog + more
+
     static func named(_ id: String) -> Symptom? {
-        catalog.first { $0.id == id }
+        all.first { $0.id == id }
     }
 
     /// Two or more of these in one day makes it a hard day.
@@ -41,12 +50,13 @@ extension Symptom {
 
 /// How heavy the period is today. `noFlow` is a real answer ("no period
 /// today"), unlike a `nil` flow, which means the card wasn't answered.
+/// Spotting is logged but isn't a period day, so it never starts a cycle.
 enum Flow: String, Codable, CaseIterable, Identifiable {
     case noFlow = "none"
-    case light, medium, heavy
+    case spotting, light, medium, heavy
 
     var id: String { rawValue }
-    var isBleeding: Bool { self != .noFlow }
+    var isBleeding: Bool { self != .noFlow && self != .spotting }
 
     var title: String {
         switch self {

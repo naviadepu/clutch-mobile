@@ -140,6 +140,7 @@ struct CycleRecapView: View {
         if let energy = today.energy {
             items.append(Logged(id: "energy", title: "\(LevelScale.energyTitles[energy - 1]) energy", icon: sf(LogIcon.energy(energy))))
         }
+        items += today.detailTitles.map { Logged(id: $0.id, title: $0.title, icon: sf(LogIcon.detail($0.id))) }
         return items
     }
 }

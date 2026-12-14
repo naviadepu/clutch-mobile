@@ -77,12 +77,7 @@ struct SymptomCloudPicker: View {
 
     private func toggle(_ id: String) {
         var log = DayLogStore.loadOrCreate(for: Calendar.current.startOfDay(for: date))
-        if log.symptoms.contains(id) {
-            log.symptoms.removeAll { $0 == id }
-        } else {
-            log.symptoms.append(id)
-            log.skipped.removeAll { $0 == id }
-        }
+        log.toggleSymptom(id)
         DayLogStore.save(log)
         picked = Set(log.symptoms)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
