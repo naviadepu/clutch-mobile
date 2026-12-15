@@ -227,6 +227,7 @@ enum DebugPhaseCase: String, CaseIterable {
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("garden.log.") { defaults.removeObject(forKey: key) }
         Walkthrough.isDone = true
+        WidgetTutorial.markShown()
         SuggestionStore.save(SuggestionFeedback())
         var profile = CycleProfile()
         profile.ageRange = .eighteenToTwentyFour

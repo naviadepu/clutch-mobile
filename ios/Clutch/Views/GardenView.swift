@@ -63,7 +63,9 @@ struct GardenView: View {
         ZStack {
             AuraBackground()
 
-            if !atHome {
+            // Not behind the orb: a check-in she stopped partway keeps its
+            // flowers, and they come back when she picks it up again.
+            if didStart && !atHome {
                 flowerBed
                     .scaleEffect(tucking ? 0.06 : 1)
                     .offset(x: tucking ? 53 : 0, y: tucking ? 330 : 0)
@@ -236,6 +238,9 @@ struct GardenView: View {
         .onAppear {
             collection = BouquetCollection.load()
             startWalkthroughIfNeeded()
+            // Already past the tour (an update, say): don't wait for a
+            // finished check-in to mention the widget.
+            if Walkthrough.isDone { offerWidget() }
             // Resuming after today's deck was already finished (app relaunched,
             // came back from another tab) — the commit flow that normally
             // drives this UI never runs, so re-derive it from the model.
@@ -616,6 +621,8 @@ struct GardenView: View {
     /// cloud with her cycle.
     private func closeShare() {
         withAnimation(.easeInOut(duration: 0.3)) { showShare = false }
+        // Shared partway through: back to the cards she has left.
+        guard model.isFinished else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { putAway() }
     }
 
@@ -641,11 +648,16 @@ struct GardenView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { sparklePop = false }
     }
 
-    /// After her first check-in, once: how to keep the cloud on her Home Screen.
+    /// Once, after her first check-in or on opening an updated app: how to
+    /// keep the cloud on her Home Screen. Waits for another time if she's
+    /// already busy with something.
     private func offerWidget() {
         Task {
             guard await WidgetTutorial.shouldOffer() else { return }
             try? await Task.sleep(for: .seconds(1.2))
+            let checkingIn = didStart && !atHome
+            let sheetUp = feature != nil || showRequest || showCollection || showProfile || movingStart || showDetails || showShare
+            guard !checkingIn, !sheetUp, walkthroughStep == nil, !showWidgetTutorial else { return }
             WidgetTutorial.markShown()
             showWidgetTutorial = true
         }

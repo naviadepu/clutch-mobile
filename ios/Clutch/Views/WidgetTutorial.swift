@@ -184,8 +184,8 @@ private struct TutorialPhone: View {
     }
 }
 
-/// Shown once after her first finished check-in, unless she already has
-/// a Clutch widget.
+/// Shown once, after her first finished check-in or when she opens an
+/// updated app, unless she already has a Clutch widget.
 enum WidgetTutorial {
     private static let key = "widgetTutorial.shown"
 

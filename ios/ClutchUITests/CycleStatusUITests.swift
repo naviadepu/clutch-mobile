@@ -115,6 +115,56 @@ final class CycleStatusUITests: XCTestCase {
         XCTAssertTrue(orb.waitForNonExistence(timeout: 5))
     }
 
+    /// Stopping partway and coming back: a clean start screen with no
+    /// flowers behind the orb, the widget mentioned once, and the check-in
+    /// carrying on where she left it.
+    func testComingBackToAHalfDoneCheckIn() {
+        let app = launch("luteal")
+        let orb = app.buttons["Start today"].firstMatch
+        XCTAssertTrue(orb.waitForExistence(timeout: 15))
+        sleep(2)
+        orb.tap()
+        let great = app.buttons["Great"].firstMatch
+        XCTAssertTrue(great.waitForExistence(timeout: 5))
+        sleep(1)
+        great.tap()
+        let flowers = text(app, containing: "Your garden: 1 flower")
+        XCTAssertTrue(flowers.waitForExistence(timeout: 5))
+        app.terminate()
+
+        // As if she'd just updated: the widget hasn't been mentioned yet.
+        app.launchArguments = ["-widgetTutorial.shown", "NO"]
+        app.launch()
+        let start = app.staticTexts["tap to continue"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        for _ in 0..<8 where !orb.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+            sleep(1)
+        }
+        let gotIt = app.buttons["Got it"].firstMatch
+        let offered = gotIt.waitForExistence(timeout: 8)
+        XCTAssertTrue(offered, "The widget was never mentioned")
+        if offered { gotIt.tap() }
+        XCTAssertTrue(gotIt.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(flowers.exists, "Flowers behind the orb")
+        sleep(1)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        self.add(shot)
+
+        orb.tap()
+        XCTAssertTrue(app.buttons["Buzzing"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(flowers.exists)
+        // Sharing what's grown so far doesn't end the check-in.
+        app.buttons["Share"].firstMatch.tap()
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        sleep(2)
+        XCTAssertTrue(app.buttons["Buzzing"].firstMatch.exists)
+    }
+
     /// After the check-in: the ring and any empty space open the cycle page.
     func testTappingTheCloudOrAroundItOpensCycle() {
         let app = XCUIApplication()
