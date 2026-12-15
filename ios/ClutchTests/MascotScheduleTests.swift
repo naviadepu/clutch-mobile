@@ -151,3 +151,22 @@ final class MascotScheduleTests: XCTestCase {
         XCTAssertEqual(snapshot.ringDay(on: calendar.date(byAdding: .day, value: 6, to: .now)!), .unknown)
     }
 }
+
+final class WidgetOfferTests: XCTestCase {
+    func testStepsThenSadTwiceDaysApartThenNothing() {
+        let defaults = UserDefaults(suiteName: "WidgetOfferTests")!
+        defaults.removePersistentDomain(forName: "WidgetOfferTests")
+        defer { defaults.removePersistentDomain(forName: "WidgetOfferTests") }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func due(_ days: Double) -> WidgetTutorial? { WidgetTutorial.due(now: start.addingTimeInterval(days * 86_400), defaults: defaults) }
+
+        XCTAssertEqual(due(0), .steps)
+        WidgetTutorial.steps.markShown(now: start, defaults: defaults)
+        XCTAssertEqual(due(0), .sad)
+        WidgetTutorial.sad.markShown(now: start, defaults: defaults)
+        XCTAssertNil(due(2))
+        XCTAssertEqual(due(3), .sad)
+        WidgetTutorial.sad.markShown(now: start.addingTimeInterval(3 * 86_400), defaults: defaults)
+        XCTAssertNil(due(60))
+    }
+}

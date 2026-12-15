@@ -19,7 +19,7 @@ struct GardenView: View {
     @State private var showCollection = false
     @State private var showRequest = false
     @State private var showDetails = false
-    @State private var showWidgetTutorial = false
+    @State private var widgetOffer: WidgetTutorial?
     @State private var showProfile = false
     /// "your cycle": what she just logged, shown once the bouquet's put aside.
     /// Putting the bouquet away: it shrinks into the Bouquets tile, a
@@ -227,7 +227,16 @@ struct GardenView: View {
         .sheet(isPresented: $showRequest) {
             RequestView()
         }
-        .sheet(isPresented: $showWidgetTutorial) { WidgetTutorialView() }
+        .sheet(item: $widgetOffer) { offer in
+            switch offer {
+            case .steps: WidgetTutorialView()
+            case .sad: SadCloudView()
+            }
+        }
+        // Back from the Home Screen: did she add it?
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if Walkthrough.isDone { offerWidget() }
+        }
         .sheet(isPresented: $showProfile) {
             ProfileView(signature: signature) { signature = $0 }
         }
@@ -648,18 +657,18 @@ struct GardenView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { sparklePop = false }
     }
 
-    /// Once, after her first check-in or on opening an updated app: how to
-    /// keep the cloud on her Home Screen. Waits for another time if she's
-    /// already busy with something.
+    /// No Clutch widget yet: how to add one, or the cloud being sad about it
+    /// (see `WidgetTutorial`). Waits for another time if she's already busy
+    /// with something.
     private func offerWidget() {
         Task {
-            guard await WidgetTutorial.shouldOffer() else { return }
+            guard let offer = await WidgetTutorial.next() else { return }
             try? await Task.sleep(for: .seconds(1.2))
             let checkingIn = didStart && !atHome
             let sheetUp = feature != nil || showRequest || showCollection || showProfile || movingStart || showDetails || showShare
-            guard !checkingIn, !sheetUp, walkthroughStep == nil, !showWidgetTutorial else { return }
-            WidgetTutorial.markShown()
-            showWidgetTutorial = true
+            guard !checkingIn, !sheetUp, walkthroughStep == nil, widgetOffer == nil else { return }
+            offer.markShown()
+            widgetOffer = offer
         }
     }
 

@@ -116,7 +116,7 @@ final class CycleStatusUITests: XCTestCase {
     }
 
     /// Stopping partway and coming back: a clean start screen with no
-    /// flowers behind the orb, the widget mentioned once, and the check-in
+    /// flowers behind the orb, the widget how-to step by step, and the check-in
     /// carrying on where she left it.
     func testComingBackToAHalfDoneCheckIn() {
         let app = launch("luteal")
@@ -133,7 +133,7 @@ final class CycleStatusUITests: XCTestCase {
         app.terminate()
 
         // As if she'd just updated: the widget hasn't been mentioned yet.
-        app.launchArguments = ["-widgetTutorial.shown", "NO"]
+        app.launchArguments = ["-widgetTutorial.offered", "NO"]
         app.launch()
         let start = app.staticTexts["tap to continue"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 15))
@@ -141,10 +141,24 @@ final class CycleStatusUITests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
             sleep(1)
         }
+        let next = app.buttons["Next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 8), "The widget was never mentioned")
+        sleep(1)
+        let tutorial = XCTAttachment(screenshot: app.screenshot())
+        tutorial.lifetime = .keepAlways
+        self.add(tutorial)
+        // Step by step: it only ends on the last one.
         let gotIt = app.buttons["Got it"].firstMatch
-        let offered = gotIt.waitForExistence(timeout: 8)
-        XCTAssertTrue(offered, "The widget was never mentioned")
-        if offered { gotIt.tap() }
+        for _ in 0..<3 {
+            XCTAssertFalse(gotIt.exists)
+            next.tap()
+            sleep(1)
+        }
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 3))
+        let last = XCTAttachment(screenshot: app.screenshot())
+        last.lifetime = .keepAlways
+        self.add(last)
+        gotIt.tap()
         XCTAssertTrue(gotIt.waitForNonExistence(timeout: 5))
         XCTAssertFalse(flowers.exists, "Flowers behind the orb")
         sleep(1)
@@ -163,6 +177,36 @@ final class CycleStatusUITests: XCTestCase {
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         sleep(2)
         XCTAssertTrue(app.buttons["Buzzing"].firstMatch.exists)
+    }
+
+    /// Shown how, came back, still no widget: the sad cloud, only once.
+    func testTheCloudIsSadWithoutAWidget() {
+        let app = launch("luteal", "-offerWidget")
+        let next = app.buttons["Next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 15))
+        sleep(1)
+        for _ in 0..<3 { next.tap(); sleep(1) }
+        app.buttons["Got it"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Got it"].firstMatch.waitForNonExistence(timeout: 5))
+
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        let how = app.buttons["Show me how"].firstMatch
+        XCTAssertTrue(how.waitForExistence(timeout: 8))
+        sleep(1)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        self.add(shot)
+        how.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        for _ in 0..<3 { next.tap(); sleep(1) }
+        app.buttons["Got it"].firstMatch.tap()
+
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertFalse(how.waitForExistence(timeout: 5))
     }
 
     /// After the check-in: the ring and any empty space open the cycle page.
