@@ -61,21 +61,21 @@ struct CloudWidgetView: View {
         .environment(\.colorScheme, .light)
     }
 
-    private var scene: some View {
-        MascotSceneView(scene: entry.moment.scene, hasFlower: entry.moment.hasFlower, sparkle: entry.moment.sparkle)
-    }
+    private var ink: Color { entry.moment.scene.isDark ? .white : CloudPalette.ink }
 
+    /// The picture edge to edge, with a few words in the top corner.
     private var small: some View {
-        scene
-            .overlay(alignment: .bottomLeading) {
+        MascotSceneView(scene: entry.moment.scene, hasFlower: entry.moment.hasFlower, sparkle: entry.moment.sparkle, hidesCorner: entry.offersStart || entry.justLogged)
+            .overlay(alignment: .topLeading) {
                 Text(entry.moment.line)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(CloudPalette.ink)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(ink)
                     .lineLimit(2)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .padding(8)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 96, alignment: .leading)
+                    .padding(.leading, 14)
+                    .padding(.top, 13)
             }
             .overlay(alignment: .topTrailing) {
                 if entry.offersStart {
@@ -89,62 +89,55 @@ struct CloudWidgetView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("My period started")
-                    .padding(8)
+                    .padding(10)
                 } else if entry.justLogged {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(CloudPalette.period)
                         .frame(width: 26, height: 26)
                         .background(.white.opacity(0.85), in: Circle())
-                        .padding(8)
+                        .padding(10)
                         .accessibilityLabel("Period logged")
                 }
             }
             .containerBackground(for: .widget) { Color.clear }
     }
 
+    /// One wide picture: words on the left, the cloud and pup on the right.
     private var medium: some View {
-        HStack(spacing: 0) {
-            scene
-                .frame(maxWidth: .infinity)
-            VStack(alignment: .leading, spacing: 6) {
-                if let caption = entry.moment.caption {
-                    Text(caption.uppercased())
-                        .font(.system(size: 9, weight: .semibold))
-                        .tracking(1.1)
-                        .foregroundStyle(CloudPalette.matcha)
-                }
-                Text(entry.moment.line)
-                    .font(.system(size: 15, weight: .semibold, design: .serif))
-                    .foregroundStyle(CloudPalette.ink)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                if entry.offersStart {
-                    Button(intent: LogPeriodStartIntent()) {
-                        Label("My period started", systemImage: "drop.fill")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(CloudPalette.period, in: Capsule())
+        MascotSceneView(scene: entry.moment.scene, hasFlower: entry.moment.hasFlower, sparkle: entry.moment.sparkle, leavesRoomForWords: true)
+            .overlay(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(entry.moment.line)
+                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .lineLimit(4)
+                        .minimumScaleFactor(0.75)
+                    if let caption = entry.moment.caption {
+                        Text(caption)
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .opacity(0.85)
                     }
-                    .buttonStyle(.plain)
-                } else if entry.justLogged {
-                    Text("Period logged \u{2713} Open to add flow")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(CloudPalette.ink.opacity(0.7))
-                } else {
-                    Text(entry.moment.hasFlower ? "Logged today \u{2713}" : "Tap to log today")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(CloudPalette.ink.opacity(0.6))
+                    if entry.offersStart {
+                        Button(intent: LogPeriodStartIntent()) {
+                            Label("Period started", systemImage: "drop.fill")
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 11)
+                                .frame(height: 32)
+                                .background(Color(hex: 0xD42E6C), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 4)
+                    } else if entry.justLogged {
+                        Label("Period logged", systemImage: "checkmark")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                    }
                 }
+                .foregroundStyle(ink)
+                .frame(width: 140, alignment: .leading)
+                .padding(.leading, 18)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Color(red: 0.98, green: 0.96, blue: 0.94))
-        }
-        .containerBackground(for: .widget) { Color.clear }
+            .containerBackground(for: .widget) { Color.clear }
     }
 
     private var rectangular: some View {
@@ -167,8 +160,8 @@ struct CloudWidget: Widget {
         StaticConfiguration(kind: ClutchShared.widgetKind, provider: CloudProvider()) { entry in
             CloudWidgetView(entry: entry)
         }
-        .configurationDisplayName("Clutch cloud")
-        .description("Your little cloud, going about its day and keeping an eye on your cycle.")
+        .configurationDisplayName("Cloud\u{2019}s day")
+        .description("See what your cloud and her pup are up to. It changes through the day.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
         .contentMarginsDisabled()
     }
@@ -178,5 +171,6 @@ struct CloudWidget: Widget {
 struct ClutchWidgetBundle: WidgetBundle {
     var body: some Widget {
         CloudWidget()
+        CycleCloudWidget()
     }
 }

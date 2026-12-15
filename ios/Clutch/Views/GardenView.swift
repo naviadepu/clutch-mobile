@@ -19,6 +19,7 @@ struct GardenView: View {
     @State private var showCollection = false
     @State private var showRequest = false
     @State private var showDetails = false
+    @State private var showWidgetTutorial = false
     @State private var showProfile = false
     /// "your cycle": what she just logged, shown once the bouquet's put aside.
     /// Putting the bouquet away: it shrinks into the Bouquets tile, a
@@ -224,6 +225,7 @@ struct GardenView: View {
         .sheet(isPresented: $showRequest) {
             RequestView()
         }
+        .sheet(isPresented: $showWidgetTutorial) { WidgetTutorialView() }
         .sheet(isPresented: $showProfile) {
             ProfileView(signature: signature) { signature = $0 }
         }
@@ -623,6 +625,7 @@ struct GardenView: View {
         guard !atHome, !tucking else { return }
         guard !reduceMotion else {
             withAnimation(.easeInOut(duration: 0.3)) { atHome = true }
+            offerWidget()
             return
         }
         withAnimation(.easeIn(duration: 0.6)) { tucking = true }
@@ -633,8 +636,19 @@ struct GardenView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { atHome = true }
             tucking = false
+            offerWidget()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { sparklePop = false }
+    }
+
+    /// After her first check-in, once: how to keep the cloud on her Home Screen.
+    private func offerWidget() {
+        Task {
+            guard await WidgetTutorial.shouldOffer() else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            WidgetTutorial.markShown()
+            showWidgetTutorial = true
+        }
     }
 
     private func shareToday() {

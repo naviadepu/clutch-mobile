@@ -7,6 +7,7 @@ import Foundation
 enum ClutchShared {
     static let appGroup = "group.com.love.clutch"
     static let widgetKind = "CloudWidget"
+    static let ringKind = "CycleCloudWidget"
 
     static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
 }
@@ -28,11 +29,15 @@ struct CycleSnapshot: Codable, Equatable {
     var days: [String: CycleDayState] = [:]
     /// Days she has finished logging; the cloud gets a flower on those.
     var loggedDays: Set<String> = []
+    /// Days with anything logged at all, check-in finished or not.
+    var touchedDays: Set<String> = []
     /// Mood (1–5) she logged each day, so the cloud can react to it.
     var moods: [String: Int] = [:]
     /// Days her period is due or late and not logged yet: the widget shows
     /// its "Period started" button on those.
     var offersPeriodStart: Set<String> = []
+    /// What the ring widget shows each day, in the app's own words.
+    var ring: [String: RingDay] = [:]
 
     private static let key = "cloud.snapshot"
 
@@ -43,8 +48,10 @@ struct CycleSnapshot: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         days = try c.decodeIfPresent([String: CycleDayState].self, forKey: .days) ?? [:]
         loggedDays = try c.decodeIfPresent(Set<String>.self, forKey: .loggedDays) ?? []
+        touchedDays = try c.decodeIfPresent(Set<String>.self, forKey: .touchedDays) ?? loggedDays
         moods = try c.decodeIfPresent([String: Int].self, forKey: .moods) ?? [:]
         offersPeriodStart = try c.decodeIfPresent(Set<String>.self, forKey: .offersPeriodStart) ?? []
+        ring = try c.decodeIfPresent([String: RingDay].self, forKey: .ring) ?? [:]
     }
 
     static func load(from defaults: UserDefaults = ClutchShared.defaults) -> CycleSnapshot {
@@ -75,19 +82,24 @@ struct CycleSnapshot: Codable, Equatable {
 /// Everything the cloud can be caught doing.
 enum MascotScene: String, CaseIterable, Identifiable {
     // An ordinary day, by the clock.
-    case breakfast, walk, picnic, study, fetch, dinner, journal, sleep
+    case breakfast, walk, picnic, study, gaming, fetch, guitar, dinner, skincare, bath, journal, sleep
     // Days her cycle makes heavier.
     case packing, cozyTea, hotWaterNap, cuddle, drizzle
+    // Evening, and she hasn't checked in.
+    case waiting
 
     var id: String { rawValue }
+
+    /// White words on the darker scenes.
+    var isDark: Bool { sky == .night || self == .gaming }
 
     enum Sky { case dawn, day, dusk, night }
 
     var sky: Sky {
         switch self {
         case .breakfast, .packing, .cozyTea: .dawn
-        case .walk, .picnic, .study, .hotWaterNap, .drizzle: .day
-        case .fetch, .dinner, .cuddle: .dusk
+        case .walk, .picnic, .study, .gaming, .hotWaterNap, .drizzle: .day
+        case .fetch, .guitar, .dinner, .cuddle, .skincare, .bath, .waiting: .dusk
         case .journal, .sleep: .night
         }
     }
@@ -96,19 +108,24 @@ enum MascotScene: String, CaseIterable, Identifiable {
     /// line from `MascotMoment` instead.
     var line: String {
         switch self {
-        case .breakfast: "Morning! Pancakes today."
-        case .walk: "Taking the pup to the park."
-        case .picnic: "Lunch in the sun."
-        case .study: "Caf\u{e9} focus mode."
+        case .breakfast: "Pancakes with the pup."
+        case .walk: "Off to the park."
+        case .picnic: "Watermelon break."
+        case .study: "Matcha and focus."
         case .fetch: "Fetch time!"
-        case .dinner: "Making pasta tonight."
+        case .dinner: "Ramen for two."
+        case .gaming: "One more level."
+        case .guitar: "A song by the fire."
+        case .skincare: "Spa night with pup."
+        case .bath: "Bubble bath time."
         case .journal: "Winding down. Join me?"
         case .sleep: "Zzz\u{2026}"
         case .packing: "Packing pads, just in case."
-        case .cozyTea: "Slow morning. Tea first."
-        case .hotWaterNap: "Nap with the hot water bottle."
+        case .cozyTea: "Tea in the fort."
+        case .hotWaterNap: "Napping with my bear."
         case .cuddle: "Pup cuddles tonight."
-        case .drizzle: "A little drizzly today. That's okay."
+        case .drizzle: "Rainy day. That's okay."
+        case .waiting: "How was your day?"
         }
     }
 }
@@ -122,34 +139,55 @@ struct MascotMoment: Equatable {
     var hasFlower: Bool
     /// She said today was good or great: little sparkles round the cloud.
     var sparkle = false
-
     /// Where a tap on the widget should take her (a `clutch://` host).
     var route: String {
         switch scene {
         case .drizzle, .cozyTea, .cuddle, .hotWaterNap: "wind-down"
         case .journal: "journal"
+        case .skincare, .bath: "wind-down"
         case .packing: "request"
         default: "today"
         }
     }
 
-    /// The hours each ordinary scene starts at, in order. Sleep wraps past
-    /// midnight to 6am.
-    static let slots: [(hour: Int, scene: MascotScene)] = [
-        (6, .breakfast), (9, .walk), (12, .picnic), (14, .study),
-        (17, .fetch), (19, .dinner), (21, .journal), (23, .sleep),
+    /// The hours each ordinary scene starts at, in order, with what she
+    /// might be doing: a different one each day. Sleep wraps past midnight
+    /// to 6am.
+    static let slots: [(hour: Int, scenes: [MascotScene])] = [
+        (6, [.breakfast]), (9, [.walk]), (12, [.picnic]), (14, [.study, .gaming]),
+        (17, [.fetch, .guitar]), (19, [.dinner]), (21, [.skincare, .bath, .journal]), (23, [.sleep]),
     ]
 
-    static func make(at date: Date, snapshot: CycleSnapshot, calendar: Calendar = .current) -> MascotMoment {
+    /// When the cloud starts to wonder how her day went.
+    static let waitingHour = 20
+
+    static func usualScene(at date: Date, calendar: Calendar = .current) -> MascotScene {
         let hour = calendar.component(.hour, from: date)
+        guard let scenes = slots.last(where: { $0.hour <= hour })?.scenes else { return .sleep }
+        return scenes[(calendar.ordinality(of: .day, in: .era, for: date) ?? 0) % scenes.count]
+    }
+
+    static func make(at date: Date, snapshot: CycleSnapshot, calendar: Calendar = .current) -> MascotMoment {
         let state = snapshot.state(on: date)
         let mood = snapshot.mood(on: date)
-        let base = slots.last { $0.hour <= hour }?.scene ?? .sleep
+        let base = usualScene(at: date, calendar: calendar)
         // A low mood day gets the same gentle scenes as a usual hard day.
         let kind = state.kind == .normal && (mood ?? 3) <= 2 ? .hard : state.kind
+        let key = CycleSnapshot.dayKey(for: date, calendar: calendar)
+        // Only once the app knows her, and never after she's logged anything.
+        let waiting = !snapshot.days.isEmpty && !snapshot.touchedDays.contains(key) && !snapshot.loggedDays.contains(key)
+            && calendar.component(.hour, from: date) >= waitingHour
+        if waiting, base != .sleep {
+            // Missing a day on a hard one is nothing to be sad about.
+            let gentle = kind == .period || kind == .hard
+            return MascotMoment(
+                scene: gentle ? .cuddle : .waiting,
+                line: gentle ? "No rush. I'm here when you're ready." : MascotScene.waiting.line,
+                caption: caption(for: state), hasFlower: false)
+        }
         let scene = scene(for: base, state: kind)
         var line = line(for: scene, state: CycleDayState(kind: kind, cycleDay: state.cycleDay, daysUntilPeriod: state.daysUntilPeriod))
-        if state.kind == .normal, let mood, mood <= 2, scene != .sleep, scene != .journal {
+        if state.kind == .normal, let mood, mood <= 2, !evening.contains(scene) {
             line = "Rough day. I'm right here with you."
         }
         return MascotMoment(
@@ -167,14 +205,17 @@ struct MascotMoment: Equatable {
         let today = calendar.startOfDay(for: date)
         return (0...1).flatMap { dayOffset -> [Date] in
             guard let day = calendar.date(byAdding: .day, value: dayOffset, to: today) else { return [] }
-            return slots.compactMap { calendar.date(bySettingHour: $0.hour, minute: 0, second: 0, of: day) }
+            return (slots.map(\.hour) + [waitingHour]).sorted().compactMap { calendar.date(bySettingHour: $0, minute: 0, second: 0, of: day) }
         }
         .filter { $0 > date }
     }
 
+    /// Looking after herself before bed, whatever the day was like.
+    private static let evening: Set<MascotScene> = [.skincare, .bath, .journal, .sleep]
+
     private static func scene(for base: MascotScene, state: CycleDayState.Kind) -> MascotScene {
         // The evening wind-down and sleep stay the same every day.
-        guard base != .journal, base != .sleep else { return base }
+        guard !evening.contains(base) else { return base }
         switch state {
         case .normal:
             return base
@@ -183,13 +224,13 @@ struct MascotMoment: Equatable {
         case .period:
             switch base {
             case .breakfast, .walk: return .cozyTea
-            case .picnic, .study: return .hotWaterNap
+            case .picnic, .study, .gaming: return .hotWaterNap
             default: return .cuddle
             }
         case .hard:
             switch base {
             case .breakfast: return .cozyTea
-            case .walk, .picnic, .study: return .drizzle
+            case .walk, .picnic, .study, .gaming: return .drizzle
             default: return .cuddle
             }
         }

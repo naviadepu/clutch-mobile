@@ -12,6 +12,8 @@ final class MascotScheduleTests: XCTestCase {
     private func snapshot(_ kind: CycleDayState.Kind, cycleDay: Int? = 10, until: Int? = 18) -> CycleSnapshot {
         var snapshot = CycleSnapshot()
         snapshot.days[CycleSnapshot.dayKey(for: .now)] = CycleDayState(kind: kind, cycleDay: cycleDay, daysUntilPeriod: until)
+        // Logged something today, so the evening goes on as usual.
+        snapshot.touchedDays = [CycleSnapshot.dayKey(for: .now)]
         return snapshot
     }
 
@@ -19,8 +21,8 @@ final class MascotScheduleTests: XCTestCase {
         let s = snapshot(.normal)
         XCTAssertEqual(MascotMoment.make(at: at(7), snapshot: s).scene, .breakfast)
         XCTAssertEqual(MascotMoment.make(at: at(10), snapshot: s).scene, .walk)
-        XCTAssertEqual(MascotMoment.make(at: at(18), snapshot: s).scene, .fetch)
-        XCTAssertEqual(MascotMoment.make(at: at(22), snapshot: s).scene, .journal)
+        XCTAssertEqual(MascotMoment.make(at: at(19), snapshot: s).scene, .dinner)
+        XCTAssertTrue([.skincare, .bath, .journal].contains(MascotMoment.make(at: at(22), snapshot: s).scene))
         XCTAssertEqual(MascotMoment.make(at: at(2), snapshot: s).scene, .sleep)
     }
 
@@ -28,7 +30,7 @@ final class MascotScheduleTests: XCTestCase {
         let s = snapshot(.period, cycleDay: 2, until: nil)
         XCTAssertEqual(MascotMoment.make(at: at(7), snapshot: s).scene, .cozyTea)
         XCTAssertEqual(MascotMoment.make(at: at(13), snapshot: s).scene, .hotWaterNap)
-        XCTAssertEqual(MascotMoment.make(at: at(22), snapshot: s).scene, .journal)
+        XCTAssertTrue([.skincare, .bath, .journal].contains(MascotMoment.make(at: at(22), snapshot: s).scene))
         XCTAssertTrue(MascotMoment.make(at: at(13), snapshot: s).line.hasPrefix("Day 2."))
     }
 
@@ -63,5 +65,89 @@ final class MascotScheduleTests: XCTestCase {
         XCTAssertEqual(today.kind, .period)
         XCTAssertEqual(today.cycleDay, 2)
         XCTAssertEqual(today.daysUntilPeriod, 27)
+    }
+
+    func testEveryOrdinarySceneComesRoundWithinAWeek() {
+        let seen = Set((0..<7).flatMap { day in [7, 10, 13, 15, 18, 20, 22, 23].map { MascotMoment.usualScene(at: at($0, daysFromNow: day)) } })
+        XCTAssertEqual(seen, [.breakfast, .walk, .picnic, .study, .gaming, .fetch, .guitar, .dinner, .skincare, .bath, .journal, .sleep])
+    }
+
+    // MARK: Waiting for her
+
+    private func days(_ offsets: [Int]) -> Set<String> {
+        Set(offsets.map { CycleSnapshot.dayKey(for: calendar.date(byAdding: .day, value: -$0, to: .now)!) })
+    }
+
+    func testCloudWaitsInTheEveningUntilSheChecksIn() {
+        var s = snapshot(.normal)
+        s.touchedDays = []
+        s.loggedDays = days([1, 2, 3])
+        XCTAssertNotEqual(MascotMoment.make(at: at(19), snapshot: s).scene, .waiting)
+        let evening = MascotMoment.make(at: at(21), snapshot: s)
+        XCTAssertEqual(evening.scene, .waiting)
+        XCTAssertEqual(MascotMoment.make(at: at(23), snapshot: s).scene, .sleep)
+
+        // Anything logged today, even without the check-in, is enough.
+        s.touchedDays = days([0])
+        XCTAssertNotEqual(MascotMoment.make(at: at(21), snapshot: s).scene, .waiting)
+    }
+
+    func testNoSadCloudOnHardDaysOrBeforeTheAppKnowsHer() {
+        var hard = snapshot(.period, cycleDay: 2, until: nil)
+        hard.touchedDays = []
+        let period = MascotMoment.make(at: at(21), snapshot: hard)
+        XCTAssertEqual(period.scene, .cuddle)
+        XCTAssertEqual(period.line, "No rush. I'm here when you're ready.")
+        XCTAssertNotEqual(MascotMoment.make(at: at(21), snapshot: CycleSnapshot()).scene, .waiting)
+    }
+
+    func testTheWidgetChangesAtEightForTheCheckIn() {
+        let times = MascotMoment.changeTimes(from: at(0)).map { calendar.component(.hour, from: $0) }
+        XCTAssertTrue(times.contains(MascotMoment.waitingHour))
+    }
+
+    // MARK: Ring widget
+
+    private func engineSnapshot(daysSincePeriod: Int, birthControl: BirthControl? = nil) -> (CycleSnapshot, CycleEngine) {
+        var profile = CycleProfile()
+        profile.cycleLength = 28
+        profile.birthControl = birthControl
+        profile.lastPeriodStart = calendar.date(byAdding: .day, value: -daysSincePeriod, to: calendar.startOfDay(for: .now))
+        return (WidgetBridge.snapshot(logs: [], profile: profile, now: .now), CycleEngine(logs: [], profile: profile))
+    }
+
+    func testRingWidgetSaysWhatTheAppSaysEveryDay() {
+        let (snapshot, engine) = engineSnapshot(daysSincePeriod: 20)
+        for offset in 0..<21 {
+            let date = calendar.date(byAdding: .day, value: offset, to: .now)!
+            let status = engine.status(on: date), day = snapshot.ringDay(on: date)
+            XCTAssertEqual(day.name, status.ringName)
+            XCTAssertEqual(day.detail, status.ringDetail)
+            XCTAssertNotEqual(day.lit, "period", "a predicted period is never shown as happening")
+            XCTAssertNotNil(FuzzyCloud.Face(rawValue: day.face))
+        }
+        XCTAssertEqual(snapshot.ringDay(on: .now).detail, "Day 21 \u{00B7} estimated")
+    }
+
+    func testRingWidgetWithNothingToGoOn() {
+        XCTAssertEqual(CycleSnapshot().ringDay(on: .now), .unknown)
+        let empty = WidgetBridge.snapshot(logs: [], profile: CycleProfile(), now: .now).ringDay(on: .now)
+        XCTAssertNil(empty.lit)
+        XCTAssertNil(empty.next)
+        XCTAssertEqual(empty.note, "Log your period to start")
+    }
+
+    /// A snapshot saved by the build testers have now still opens.
+    func testOlderSnapshotsWithoutARingStillLoad() throws {
+        let old = Data(#"{"days":{},"loggedDays":[],"moods":{},"offersPeriodStart":[]}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(CycleSnapshot.self, from: old).ringDay(on: .now), .unknown)
+    }
+
+    func testStartingAPeriodFromTheWidgetMovesTheRing() {
+        var (snapshot, _) = engineSnapshot(daysSincePeriod: 28)
+        snapshot.startRing(on: .now)
+        XCTAssertEqual(snapshot.ringDay(on: .now).detail, "Day 1 \u{00B7} logged")
+        XCTAssertEqual(snapshot.ringDay(on: calendar.date(byAdding: .day, value: 1, to: .now)!).detail, "Day 2 \u{00B7} estimated")
+        XCTAssertEqual(snapshot.ringDay(on: calendar.date(byAdding: .day, value: 6, to: .now)!), .unknown)
     }
 }

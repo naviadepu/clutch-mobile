@@ -553,18 +553,11 @@ struct CycleWheel: View {
     private var line: CGFloat { diameter * 0.07 }
     private var nameRadius: CGFloat { diameter / 2 + line / 2 + diameter * 0.052 }
 
-    private struct Slice: Identifiable {
-        let phase: CycleEngine.Phase
-        let start: Double
-        let end: Double
-        var id: CycleEngine.Phase { phase }
-    }
-
     var body: some View {
         let status = model.status
         let length = Double(max(model.engine.phaseSpans.last?.lastDay ?? 28, 1))
         let radius = diameter / 2
-        let pieces = slices(length)
+        let pieces = model.engine.ringSlices(status)
         let plain = model.engine.usesHormonalBirthControl
         // Another phase than today's, if she's looking at one.
         let picked = plain || selection?.wrappedValue == status.phase ? nil : selection?.wrappedValue
@@ -588,11 +581,11 @@ struct CycleWheel: View {
                     .offset(point(at: min(Double(day) - 0.5, length - 0.5) / length, radius: radius))
             }
             VStack(spacing: 0) {
-                FuzzyCloud(face: picked?.cloud ?? face(status))
+                FuzzyCloud(face: picked?.cloud ?? status.ringFace)
                     .frame(width: diameter * 0.29)
                     .modifier(CloudHop(isOn: opensCycle))
                     .padding(.bottom, diameter * 0.015)
-                Text(picked?.shortName ?? name(status))
+                Text(picked?.shortName ?? status.ringName)
                     .font(.custom("HelveticaNeue-Light", size: diameter * 0.125))
                     .tracking(-diameter * 0.004)
                     .lineLimit(1)
@@ -605,7 +598,7 @@ struct CycleWheel: View {
                                 .offset(x: diameter * 0.075, y: diameter * 0.008)
                         }
                     }
-                if let line = picked.map(days) ?? today(status) {
+                if let line = picked.map(days) ?? status.ringDetail {
                     Text(line)
                         .font(.custom("HelveticaNeue", size: diameter * 0.05))
                         .foregroundStyle(Color.cardInk.opacity(0.75))
@@ -634,7 +627,7 @@ struct CycleWheel: View {
         })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(picked.map { "\($0.shortName), \(days($0))" }
-            ?? [name(status), status.cycleDay.map { "day \($0)" }, tag(status)].compactMap { $0 }.joined(separator: ", "))
+            ?? [status.ringName, status.cycleDay.map { "day \($0)" }, status.ringTag].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func pick(_ phase: CycleEngine.Phase?) {
@@ -643,22 +636,13 @@ struct CycleWheel: View {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { selection.wrappedValue = phase }
     }
 
-    private func ring(_ slices: [Slice], lifted: CycleEngine.Phase?) -> FlowRing {
+    private func ring(_ slices: [RingSlice], lifted: CycleEngine.Phase?) -> FlowRing {
         // The phases don't apply on hormonal birth control: one soft pink.
         if model.engine.usesHormonalBirthControl {
-            let pink = CycleEngine.Phase.period.flow
-            return FlowRing(colors: [.init(start: 0, end: 0.5, color: pink, deep: pink), .init(start: 0.5, end: 1, color: Color(hex: 0xFFCFDD), deep: pink)],
-                            diameter: diameter, line: line)
+            return FlowRing(colors: RingColors.plain, diameter: diameter, line: line)
         }
         let arcs = slices.map { FlowRing.Arc(start: $0.start, end: $0.end, color: $0.phase.flow, deep: $0.phase.flowDeep) }
         return FlowRing(colors: arcs, lifted: slices.firstIndex { $0.phase == lifted }.map { arcs[$0] }, diameter: diameter, line: line)
-    }
-
-    /// "Day 4 · estimated" under today's phase.
-    private func today(_ status: CycleStatus) -> String? {
-        let day = status.cycleDay.map { "Day \($0)" }
-        let parts = [day == name(status) ? nil : day, tag(status)?.lowercased()].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
     }
 
     /// When a phase she tapped usually falls for her, if that's known.
@@ -668,37 +652,11 @@ struct CycleWheel: View {
         return span.firstDay == span.lastDay ? "Around day \(span.firstDay)" : "Around days \(span.firstDay)\u{2013}\(span.lastDay)"
     }
 
-    private var showsProgress: Bool {
-        model.engine.knowsCycleLength && model.status.window != nil
-    }
-
-    private func slices(_ length: Double) -> [Slice] {
-        guard showsProgress, model.engine.phaseBlocker == nil else {
-            return CycleEngine.Phase.allCases.enumerated().map { Slice(phase: $1, start: Double($0) / 4, end: Double($0 + 1) / 4) }
-        }
-        return model.engine.phaseSpans.map { Slice(phase: $0.phase, start: Double($0.firstDay - 1) / length, end: Double($0.lastDay) / length) }
-    }
+    private var showsProgress: Bool { model.engine.showsRingProgress(model.status) }
 
     private func point(at fraction: Double, radius: CGFloat) -> CGSize {
         let angle = fraction * 2 * .pi - .pi / 2
         return CGSize(width: cos(angle) * radius, height: sin(angle) * radius)
-    }
-
-    private func name(_ status: CycleStatus) -> String {
-        if let phase = status.phase { return phase.shortName }
-        if case .late = status.kind { return "Maybe late" }
-        return status.cycleDay.map { "Day \($0)" } ?? "Your cycle"
-    }
-
-    /// The short name drops "Estimated" from ovulation, so the tag says it.
-    private func tag(_ status: CycleStatus) -> String? {
-        status.phase == .ovulation ? "Estimated" : CycleStatusCopy.badge(status)
-    }
-
-    private func face(_ status: CycleStatus) -> FuzzyCloud.Face {
-        if let phase = status.phase { return phase.cloud }
-        if case .late = status.kind { return .anxious }
-        return .happy
     }
 }
 

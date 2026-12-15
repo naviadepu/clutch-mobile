@@ -22,6 +22,8 @@ struct ClutchApp: App {
                     CycleRecapView()
                 } else if DebugLaunch.details {
                     DetailsView()
+                } else if DebugLaunch.widgetTutorial {
+                    WidgetTutorialView()
                 } else if DebugLaunch.nameScreen {
                     NameEntryView()
                 } else if let step = DebugLaunch.question {
@@ -104,6 +106,9 @@ enum DebugLaunch {
         if arguments.contains("-sampleHistory") { DebugSampleHistory.install() }
         return arguments.contains("-details")
     }()
+
+    /// `-widgetTutorial` opens how to add the widget, on its own.
+    static let widgetTutorial = ProcessInfo.processInfo.arguments.contains("-widgetTutorial")
 
     /// `-nameScreen` opens the scribble-your-name page on its own.
     static let nameScreen = ProcessInfo.processInfo.arguments.contains("-nameScreen")
@@ -291,29 +296,25 @@ enum DebugSampleHistory {
 #endif
 
 #if DEBUG
-/// The cloud's scenes as small and medium widgets, four to a screen.
+/// The cloud's scenes as small widgets, six to a screen.
 struct DebugMascotGallery: View {
     private let page = ProcessInfo.processInfo.arguments
         .firstIndex(of: "-galleryPage")
         .flatMap { Int(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
 
     var body: some View {
-        let scenes = Array(MascotScene.allCases.dropFirst(page * 4).prefix(4))
-        VStack(spacing: 14) {
+        let scenes = Array(MascotScene.allCases.dropFirst(page * 6).prefix(6))
+        LazyVGrid(columns: [GridItem(.fixed(170)), GridItem(.fixed(170))], spacing: 16) {
             ForEach(scenes) { scene in
-                HStack(spacing: 14) {
-                    MascotSceneView(scene: scene, hasFlower: scene == .walk)
-                        .frame(width: 158, height: 158)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(scene.rawValue).font(.caption.bold())
-                        Text(scene.line).font(.caption)
+                MascotSceneView(scene: scene)
+                    .frame(width: 170, height: 170)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(alignment: .topLeading) {
+                        Text(scene.line).font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(scene.isDark ? .white : CloudPalette.ink).frame(maxWidth: 96, alignment: .leading).padding(14)
                     }
-                    Spacer()
-                }
             }
         }
-        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.cream)
     }

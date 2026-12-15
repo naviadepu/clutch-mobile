@@ -18,6 +18,7 @@ struct ProfileView: View {
     @State private var importing = false
     @State private var confirmDelete = false
     @State private var redoingName = false
+    @State private var widgetHelp = false
     @State private var data = DetailsData.load()
 
     var body: some View {
@@ -28,6 +29,7 @@ struct ProfileView: View {
             accountCard
         }
         .onReceive(NotificationCenter.default.publisher(for: .clutchHistoryChanged)) { _ in data = DetailsData.load() }
+        .sheet(isPresented: $widgetHelp) { WidgetTutorialView() }
         .sheet(isPresented: $importing, onDismiss: { data = DetailsData.load() }) { ImportView() }
         .fullScreenCover(isPresented: $redoingName) {
             NameEntryView(onSave: { image in
@@ -97,6 +99,10 @@ struct ProfileView: View {
             Text("YOUR HISTORY").detailsLabel()
             Button { importing = true } label: {
                 rowContent("heart", 1, "Apple Health", health.isConnected ? "Connected" : "Connect")
+            }
+            .buttonStyle(.plain)
+            Button { widgetHelp = true } label: {
+                rowContent("square.grid.2x2", 3, "Home Screen widget", "How to add")
             }
             .buttonStyle(.plain)
             Button { importing = true } label: {

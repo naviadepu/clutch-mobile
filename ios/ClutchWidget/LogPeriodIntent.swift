@@ -14,7 +14,9 @@ struct LogPeriodStartIntent: AppIntent {
         let key = CycleSnapshot.dayKey(for: today)
         snapshot.days[key] = CycleDayState(kind: .period, cycleDay: 1, daysUntilPeriod: nil)
         snapshot.offersPeriodStart.remove(key)
+        snapshot.startRing(on: today)
         snapshot.save()
+        WidgetCenter.shared.reloadTimelines(ofKind: ClutchShared.ringKind)
         return .result()
     }
 }
